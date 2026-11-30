@@ -22,13 +22,14 @@
       result.from = '';
       result.to = '';
     }
+    if (normalized(criteria.tag)) result.tag = normalized(criteria.tag);
     return result;
   }
 
   function filtersFromSearch(search) {
     const params = new URLSearchParams(search);
     return {
-      keyword: params.get('q'), category: params.get('category'), month: params.get('month'),
+      keyword: params.get('q'), category: params.get('category'), month: params.get('month'), tag: params.get('tag'),
       from: params.get('from'), to: params.get('to'), sort: params.get('sort')
     };
   }
@@ -38,6 +39,7 @@
     const params = new URLSearchParams();
     if (criteria.keyword) params.set('q', criteria.keyword);
     if (criteria.category) params.set('category', criteria.category);
+    if (criteria.tag) params.set('tag', criteria.tag);
     if (criteria.month) params.set('month', criteria.month);
     if (criteria.from) params.set('from', criteria.from);
     if (criteria.to) params.set('to', criteria.to);
@@ -48,7 +50,7 @@
 
   function activeFilterCount(filters) {
     const criteria = normalizeFilters(filters);
-    return Number(Boolean(criteria.category)) + Number(Boolean(criteria.month || criteria.from || criteria.to));
+    return Number(Boolean(criteria.tag)) + Number(Boolean(criteria.category)) + Number(Boolean(criteria.month || criteria.from || criteria.to));
   }
 
   function filterAndSortPosts(posts, filters) {
@@ -62,7 +64,8 @@
     return posts.filter(post => {
       const date = normalized(post.date);
       return (!keyword || normalized(post.title).toLocaleLowerCase().includes(keyword) || normalized(post.text).toLocaleLowerCase().includes(keyword)) &&
-        (!category || normalized(post.category) === category) &&
+        (!category || (post.categories || [post.category]).includes(category)) &&
+        (!criteria.tag || (post.tags || []).includes(criteria.tag)) &&
         (!month || date.startsWith(month)) &&
         (!from || date >= from) &&
         (!to || date <= to);

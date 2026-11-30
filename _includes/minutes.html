@@ -1,0 +1,1 @@
+{{ include.body | strip_html | strip | size | divided_by: 400.0 | ceil | at_least: 1 }} 分钟阅读

@@ -1,0 +1,22 @@
+/* Only loaded for the optional 留白 layout. The prototype supplies the shared page styles. */
+:root { --blue:var(--accent); --soft:var(--accent-soft); --paper:var(--bg); --code:var(--surface); --ui-font:var(--sans); }
+[hidden],html[data-theme=light] .theme-sun,html[data-theme=dark] .theme-moon {display:none!important}
+.skip,.sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.skip:focus {width:auto;height:auto;clip-path:none;padding:6px 12px;background:var(--bg);z-index:2}
+.feature-grid.single {grid-template-columns:1fr}
+.feature-cover {display:block;max-width:100%;height:auto;border-radius:var(--radius)}
+.info-page {max-width:var(--reading)}
+.post-navigation {display:flex;justify-content:space-between;gap:16px;margin-top:25px;font-size:13px}
+.post-views {display:block;margin-top:20px;color:var(--muted);font-size:12px}
+.prose table {display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}
+.prose th,.prose td {border:1px solid var(--line);padding:6px 12px}
+.prose hr {border:0;border-top:1px solid var(--line)}
+#notes {padding:30px 0}
+button[data-copy-article] {padding:0}
+.reading-wrap,.reading,.prose,.post-card{min-width:0}.prose pre{max-width:100%;white-space:pre;overflow-x:auto}.prose table{max-width:100%;width:max-content}.prose th,.prose td{min-width:90px}.prose pre code{background:transparent;word-break:normal;overflow-wrap:normal}.code-frame{margin:24px 0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--code)}.code-frame pre{margin:0;border-radius:0;padding:16px 18px}.code-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:6px 12px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px}.copy-status{overflow-wrap:anywhere}.copy-code{flex-shrink:0;min-height:32px;padding:3px 11px;color:var(--blue);border:1px solid var(--line);border-radius:6px;background:var(--surface)}.copy-code:hover{border-color:var(--blue)}
+.image-zoom-trigger{display:block;border:0;background:transparent;padding:0;margin:24px auto;max-width:100%;cursor:zoom-in;border-radius:8px}.prose .image-zoom-trigger img{margin:0}.image-dialog{max-width:min(1200px,96vw);max-height:94vh;max-height:94svh;margin:auto;padding:58px 18px 18px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;overflow:auto;box-shadow:0 20px 80px #0008}.image-dialog::backdrop{background:rgba(4,10,20,.82)}.image-dialog img{display:block;max-width:100%;max-height:72vh;max-height:72svh;width:auto;height:auto;object-fit:contain;margin:auto}.image-close{position:absolute;right:12px;top:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 14px;min-height:36px;border-radius:7px}.image-caption{font-size:13px;color:var(--muted);text-align:center;overflow-wrap:anywhere;margin:12px 0 0}.image-open{overflow:hidden}
+.prose p:has(>img[data-blog-wrap="true"]:only-child),.prose p:has(>.image-zoom-trigger[data-blog-wrap="true"]:only-child){display:contents}
+.prose .math-block {display:block;max-width:100%;overflow-x:auto;padding-block:.5em;text-indent:0}
+.math-block > span {display:block;width:max-content;min-width:100%;text-align:center}
+.prose .math-block math {max-width:none;overflow:visible;color:inherit}
+.math-inline {display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}

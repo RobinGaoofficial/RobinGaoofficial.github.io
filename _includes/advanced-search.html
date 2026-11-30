@@ -1,0 +1,35 @@
+<section id="notes" class="notes-section"><div class="journal-heading"><h2>文章索引</h2><button type="button" id="editorial-search" disabled aria-expanded="false" aria-controls="article-search">搜索文章</button></div>
+<div class="search-bar" id="article-search" role="search" aria-label="文章搜索与筛选">
+  <div class="search-row">
+    <label class="sr-only" for="search">搜索文章</label>
+    <input id="search" type="search" placeholder="输入标题或正文关键词…" autocomplete="off">
+    <button id="filters-toggle" class="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">筛选 <span id="filter-count" hidden></span></button>
+    <button id="clear-filters" class="clear-filters" type="button" hidden>清除</button>
+  </div>
+  <div id="filter-panel" class="filter-panel" hidden>
+    <div class="filter-fields">
+      <div class="filter-field"><label for="category-filter">分类</label><select id="category-filter"><option value="">全部分类</option></select></div>
+      <div class="filter-field"><label for="tag-filter">标签</label><select id="tag-filter"><option value="">全部标签</option></select></div>
+      <div class="filter-field"><label for="sort-filter">排序</label><select id="sort-filter"><option value="newest">最新优先</option><option value="oldest">最早优先</option><option value="title">标题排序</option></select></div>
+      <fieldset class="time-filter">
+        <legend>时间</legend>
+        <div class="time-mode" role="group" aria-label="时间筛选方式">
+          <button type="button" id="mode-month" aria-pressed="true">按月份</button>
+          <button type="button" id="mode-range" aria-pressed="false">日期范围</button>
+        </div>
+        <div id="month-field" class="filter-field"><label class="sr-only" for="month-filter">月份</label><select id="month-filter"><option value="">全部月份</option></select></div>
+        <div id="range-fields" class="date-range" hidden>
+          <div class="filter-field"><label for="date-from">开始日期</label><input id="date-from" type="date" aria-describedby="date-error"></div>
+          <div class="filter-field"><label for="date-to">结束日期</label><input id="date-to" type="date" aria-describedby="date-error"></div>
+        </div>
+        <p id="date-error" class="filter-error" role="status" hidden>开始日期不能晚于结束日期，请调整日期范围。</p>
+      </fieldset>
+    </div>
+  </div>
+  <span id="search-status" role="status" aria-live="polite" hidden></span>
+</div>
+<noscript><p class="muted">搜索需要启用 JavaScript；你仍可以阅读下方全部文章。</p></noscript>
+<div class="post-grid">{% for post in articles %}{% include post-row.html searchable=true %}{% endfor %}</div>
+<p id="empty-state" class="empty-state" hidden>没有找到相关文章，试试其他条件。</p></section>
+<nav id="pagination" class="pagination" aria-label="文章分页" hidden></nav>
+<script src="{{ '/assets/js/home-search.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>

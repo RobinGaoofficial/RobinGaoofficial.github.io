@@ -151,3 +151,7 @@ body,
   .site-main:has(> .reading-wrap){padding-inline:6px}
   .reading-wrap .reading{padding-inline:11px}
 }
+.prose .math-block {display:block;max-width:100%;overflow-x:auto;padding-block:.5em;text-indent:0}
+.math-block > span {display:block;width:max-content;min-width:100%;text-align:center}
+.prose .math-block math {max-width:none;overflow:visible;color:inherit}
+.math-inline {display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}

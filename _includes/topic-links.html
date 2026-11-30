@@ -1,0 +1,1 @@
+<div class="topics">{% for topic in topics %}{% assign members = articles | where_exp: "entry", "entry.categories contains topic" %}<a class="topic" href="{{ '/categories.html' | relative_url }}#{{ topic | uri_escape }}"><span>{{ topic | escape }}</span><small>{% if members.size < 10 %}0{% endif %}{{ members.size }}</small></a>{% endfor %}</div>

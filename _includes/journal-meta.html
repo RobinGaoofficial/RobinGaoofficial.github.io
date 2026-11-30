@@ -1,0 +1,1 @@
+<div class="meta">{% for category in post.categories %}<a class="category" href="{{ '/categories.html' | relative_url }}#{{ category | uri_escape }}">{{ category | escape }}</a><span>·</span>{% endfor %}<time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%Y-%m-%d' }}</time><span>·</span><span>{% include minutes.html body=post.content %}</span></div>

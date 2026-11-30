@@ -1,0 +1,5 @@
+---
+layout: null
+permalink: /search-index.json
+---
+{% include journal-data.html view="search-records.html" %}

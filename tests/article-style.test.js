@@ -51,7 +51,7 @@ test('explicit style takes priority, then category, then tag, with technology fa
 
 test('first paint resolves manual, history, one-use navigation and external entry in order', () => {
   for (const [manual, saved, target, expected, source, referrer, blocked] of [
-    ['tech','humanities','/article','tech'], [null,'humanities','/article','humanities'],
+    ['journal','humanities','/article','journal'], ['tech','humanities','/article','tech'], [null,'humanities','/article','humanities'],
     [null,null,'/article','tech'], [null,null,'/different','humanities'],
     [null,null,null,'humanities'],
     [null,'tech',null,'humanities','manual'],

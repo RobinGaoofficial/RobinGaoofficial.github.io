@@ -1,0 +1,24 @@
+<header class="site-header"><div class="wrap header-inner"><a class="brand" href="{{ '/' | relative_url }}" aria-label="留白 首页"><i class="brand-mark" aria-hidden="true"></i>留白<span style="font-size:11px;color:var(--muted);font-weight:500;letter-spacing:.1em">BLOG</span></a><nav class="nav" id="nav" aria-label="主导航"><a href="{{ '/' | relative_url }}" {% if page.url == '/' %}aria-current="page"{% endif %}>首页</a><a href="{{ '/categories.html' | relative_url }}" {% if page.path == 'categories.html' %}aria-current="page"{% endif %}>分类</a><a href="{{ '/archive.html' | relative_url }}" {% if page.path == 'archive.html' %}aria-current="page"{% endif %}>归档</a><a href="{{ '/about.html' | relative_url }}" {% if page.url == '/about.html' %}aria-current="page"{% endif %}>关于</a></nav><div class="actions"><button class="icon-btn" id="searchBtn" aria-label="搜索文章" title="搜索文章"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button><button class="icon-btn" id="theme-toggle" aria-label="切换深浅色" title="切换深浅色"><svg class="theme-sun" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg><svg class="theme-moon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20.5 14a8.8 8.8 0 0 1-10.5-10.5A9 9 0 0 1 20.5 14Z"/></svg></button><button class="icon-btn menu-btn" id="menuBtn" aria-controls="nav" aria-label="展开导航" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></div></header>
+<main id="content" class="wrap" tabindex="-1">{% if page.url == '/' %}
+{% include journal-data.html view="journal-home.html" %}
+{% elsif page.path == 'categories.html' %}
+{% include journal-data.html view="journal-categories.html" %}
+{% elsif page.path == 'archive.html' %}
+{% include journal-data.html view="journal-archive.html" %}
+{% elsif page.url == '/about.html' %}
+<div class="page-head"><div class="eyebrow">About</div><h1>关于本站</h1><p>一个开放、独立、持续生长的个人博客。</p></div>
+<div class="page-body info-page"><div data-move=".prose"></div>
+<p><a href="{{ '/search.html?search=1' | relative_url }}">高级搜索</a> · <a href="{{ '/feed.xml' | relative_url }}">RSS 订阅</a> · <a href="{{ '/content-use.html' | relative_url }}">内容使用说明</a> · <a href="mailto:contact@gaobinbin.dev">联系作者</a></p>
+<label>阅读风格 <select id="style-choice"><option value="auto">自动</option><option value="tech">科技</option><option value="humanities">人文</option><option value="journal">留白</option></select></label></div>
+{% elsif page.url == '/404.html' %}
+<div class="page-head"><div class="eyebrow">404</div><h1>文章不存在</h1><p>请从归档重新选择文章。</p></div><div class="page-body"><a class="small-link" href="{{ '/archive.html' | relative_url }}">返回归档 →</a></div>
+{% elsif page.layout == 'post' %}
+<div class="article-layout reading-wrap"><article class="article">
+<a class="back" href="{{ '/archive.html' | relative_url }}">← 返回文章列表</a>
+<h1>{{ page.title | escape }}</h1>
+{% assign post = page %}{% if page.date %}{% include journal-meta.html %}<p class="lead">{{ page.description | default: page.excerpt | default: page.content | strip_html | normalize_whitespace | truncate: 110 | escape }}</p>{% endif %}
+<div data-move=".prose"></div><div class="article-end"><span>{% for tag in page.tags %}<a href="{{ '/search.html' | relative_url }}?tag={{ tag | url_encode }}">#{{ tag | escape }}</a>　{% endfor %}</span><button class="small-link" data-copy-article>复制文章链接</button></div>
+<div data-move=".post-views"></div><div data-move=".post-interactions"></div><div data-move=".post-navigation"></div></article></div>
+{% else %}<div data-move="#notes"></div><div data-move="#pagination"></div>{% endif %}</main>
+<footer class="footer"><div class="wrap footer-inner"><span title="©2026-至今 高彬斌">© <span id="year">{{ site.time | date: '%Y' }}</span> 留白 · 保持好奇，认真记录。</span><div class="footer-links"><a href="{{ '/about.html' | relative_url }}">关于本站</a><a href="{{ '/archive.html' | relative_url }}">全部文章</a><button id="topBtn" style="padding:0;font-size:12px">返回顶部 ↑</button></div></div></footer>
+<dialog class="search-dialog" id="searchDialog" aria-label="搜索文章" data-index="{{ '/search-index.json' | relative_url }}"><div class="search-top"><input id="searchInput" type="search" placeholder="搜索标题、摘要、分类…" aria-label="搜索关键词"><button id="closeSearch" aria-label="关闭搜索">关闭</button></div><div class="search-results" id="searchResults" aria-live="polite"></div></dialog>

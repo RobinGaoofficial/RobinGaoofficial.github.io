@@ -7,6 +7,7 @@
   const panel = document.querySelector('#filter-panel');
   const count = document.querySelector('#filter-count');
   const category = document.querySelector('#category-filter');
+  const tag = document.querySelector('#tag-filter');
   const month = document.querySelector('#month-filter');
   const from = document.querySelector('#date-from');
   const to = document.querySelector('#date-to');
@@ -23,6 +24,7 @@
   const grid = document.querySelector('.post-grid');
   const section = grid.closest('#notes');
   const searchEntry = document.getElementById('editorial-search');
+  section.classList.add('search-ready');
   let returnY = null;
   let returnPage = 1;
   function openSearch(open) {
@@ -35,6 +37,7 @@
       returnY = window.scrollY;
       returnPage = page;
       openSearch(true);
+      render();
       input.focus();
     } else {
       restoreFilters(window.PostBrowser.normalizeFilters({}));
@@ -48,7 +51,7 @@
   const posts = cards.map(card => {
     const summary = card.querySelector('p');
     return { card, summary, excerpt: summary.textContent, heading: card.querySelector('h3 a'),
-      text: card.dataset.search, title: card.dataset.title, category: card.dataset.category, date: card.dataset.date };
+      text: card.dataset.search, title: card.dataset.title, categories: JSON.parse(card.dataset.categories || "null") || [card.dataset.category], tags: JSON.parse(card.dataset.tags || "null") || [], date: card.dataset.date };
   });
 
   function highlight(element, text, match, surroundingText) {
@@ -94,10 +97,12 @@
     });
   }
 
-  addOptions(category, [...new Set(posts.map(post => post.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN')));
+  addOptions(category, [...new Set(posts.flatMap(post => post.categories).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN')));
+  if (tag) addOptions(tag, [...new Set(posts.flatMap(post => post.tags))].sort());
+  addOptions(month, [...new Set(posts.map(post => post.date.slice(0, 4)))].sort().reverse());
   addOptions(month, [...new Set(posts.map(post => post.date.slice(0, 7)).filter(Boolean))].sort().reverse());
   const widgets = window.FilterControls ? [
-    ...[category, month, sort].map(window.FilterControls.enhanceSelect),
+    ...[category, tag, month, sort].filter(Boolean).map(window.FilterControls.enhanceSelect),
     window.FilterControls.enhanceDates([from, to])
   ] : [];
 
@@ -110,7 +115,7 @@
   }
 
   function filters() {
-    return window.PostBrowser.normalizeFilters({ keyword: input.value, category: category.value, month: month.value, from: from.value, to: to.value, sort: sort.value });
+    return window.PostBrowser.normalizeFilters({ keyword: input.value, category: category.value, tag: tag?.value, month: month.value, from: from.value, to: to.value, sort: sort.value });
   }
 
   function setExpanded(expanded) {
@@ -122,19 +127,22 @@
   function restoreFilters(criteria) {
     input.value = criteria.keyword;
     category.value = criteria.category;
+    if (tag) tag.value = criteria.tag || '';
     month.value = criteria.month;
     from.value = criteria.from;
     to.value = criteria.to;
     sort.value = criteria.sort;
     setTimeMode(Boolean(criteria.from || criteria.to));
-    setExpanded(Boolean(criteria.category || criteria.month || criteria.from || criteria.to || criteria.sort !== 'newest'));
+    setExpanded(Boolean(criteria.tag || criteria.category || criteria.month || criteria.from || criteria.to || criteria.sort !== 'newest'));
   }
 
   function syncUrl(criteria) {
     const search = window.PostBrowser.filtersToSearch(criteria);
     const url = new URL(window.location.href);
-    ['q', 'category', 'month', 'from', 'to', 'sort'].forEach(key => url.searchParams.delete(key));
+    ['q', 'tag', 'category', 'month', 'from', 'to', 'sort'].forEach(key => url.searchParams.delete(key));
     new URLSearchParams(search).forEach((value, key) => url.searchParams.set(key, value));
+    if (section.classList.contains('search-open')) url.searchParams.set('search', '1');
+    else url.searchParams.delete('search');
     if (page > 1) url.searchParams.set('page', String(page));
     else url.searchParams.delete('page');
     if (url.hash.startsWith('#result=')) url.hash = 'notes';
@@ -145,7 +153,7 @@
     const active = window.PostBrowser.activeFilterCount(criteria);
     count.hidden = active === 0;
     count.textContent = active ? String(active) : '';
-    clear.hidden = active === 0 && criteria.sort === 'newest' && !from.value && !to.value;
+    clear.hidden = !criteria.keyword && active === 0 && criteria.sort === 'newest' && !from.value && !to.value;
   }
 
   function renderPagination(totalPages) {
@@ -189,8 +197,9 @@
     results.forEach(post => grid.append(post.card));
     const hasConditions = Boolean(criteria.keyword) || window.PostBrowser.activeFilterCount(criteria) > 0 || criteria.sort !== 'newest';
     if (hasConditions) openSearch(true);
-    status.hidden = !hasConditions;
-    status.textContent = hasConditions ? `找到 ${results.length} 篇文章${results.length ? `，第 ${page} / ${paged.totalPages} 页` : ''}` : '';
+    const searching = section.classList.contains('search-open');
+    status.hidden = !searching;
+    status.textContent = searching ? `找到 ${results.length} 篇文章${results.length ? `，第 ${page} / ${paged.totalPages} 页` : ''}` : '';
     empty.hidden = results.length !== 0;
     renderPagination(paged.totalPages);
     updateFilterSummary(criteria);
@@ -206,6 +215,7 @@
 
   input.addEventListener('input', changed);
   toggle.addEventListener('click', () => setExpanded(panel.hidden));
+  tag?.addEventListener('change', changed);
   category.addEventListener('change', changed);
   month.addEventListener('change', () => {
     if (month.value) {
@@ -233,6 +243,7 @@
   clear.addEventListener('click', () => {
     input.value = '';
     category.value = '';
+    if (tag) tag.value = '';
     month.value = '';
     from.value = '';
     to.value = '';
@@ -242,7 +253,7 @@
     render();
   });
   function restoreList() {
-    openSearch(false);
+    openSearch(new URLSearchParams(location.search).has('search'));
     const criteria = window.PostBrowser.normalizeFilters(window.PostBrowser.filtersFromSearch(window.location.search));
     restoreFilters(criteria);
     page = pageFromUrl();

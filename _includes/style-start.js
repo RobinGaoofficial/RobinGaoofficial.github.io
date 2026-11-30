@@ -20,7 +20,8 @@
     ? root.dataset.recommended : history.state?.blogStyle;
   root.dataset.style = [manual, historical, inherited, root.dataset.recommended]
     .find(valid) || 'tech';
-  root.dataset.styleSource = valid(manual) ? 'manual' : 'auto';
+  if (manual === 'journal') root.dataset.style = 'journal';
+  root.dataset.styleSource = (valid(manual) || manual === 'journal') ? 'manual' : 'auto';
 
   function remember() {
     const style = root.dataset.style;

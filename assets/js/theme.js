@@ -78,6 +78,16 @@
   });
 
   function bind() {
+    const isJournal = document.documentElement.dataset.style === 'journal';
+    function reconcileLayout() {
+      try {
+        if ((localStorage.getItem('blog-style') === 'journal') !== isJournal) location.reload();
+      } catch {}
+    }
+    window.addEventListener('storage', event => {
+      if (event.key === 'blog-style' || event.key === null) reconcileLayout();
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted) reconcileLayout(); });
     bindStyleChoice();
     button = document.querySelector('#theme-toggle');
     if (!button) return;
@@ -199,16 +209,19 @@
       updateMenu(manual);
     }
     function reconcile() {
+      if (root.dataset.style === 'journal' || preference() === 'journal') return;
       const automatic = root.dataset.styleSource === 'manual' ? root.dataset.recommended : root.dataset.style;
       applyChoice(preference(), automatic);
     }
     choice.addEventListener('change', () => {
       const manual = choice.value === 'auto' ? null : choice.value;
+      const changeLayout = manual === 'journal' || root.dataset.style === 'journal';
       try {
         if (manual) localStorage.setItem('blog-style', manual);
         else localStorage.removeItem('blog-style');
       } catch (_) {}
-      applyChoice(manual, root.dataset.recommended);
+      if (changeLayout) location.reload();
+      else applyChoice(manual, root.dataset.recommended);
     });
     window.addEventListener('storage', event => {
       if (event.key === 'blog-style' || event.key === null) {

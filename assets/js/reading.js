@@ -2,6 +2,46 @@
   const prose = document.querySelector('.prose');
   if (!prose) return;
 
+  // Kramdown emits \[...\] for display math. Single-dollar Obsidian spans
+  // survive as text. Skip code, native MathML, and escaped/currency dollars.
+  const mathModule = new URL('../vendor/katex/katex.mjs', document.currentScript.src);
+  const pendingMath = [];
+  const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
+  const delimiters = /(?<!\\)(?:\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)(?<!\\)\$\$|\$(?![\s$])((?:\\.|[^$\n\\])+?)(?<![\s\\])\$(?![\d$]))/gu;
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest('pre,code,kbd,samp,script,style,textarea,math')) continue;
+    for (const match of node.data.matchAll(delimiters)) {
+      const tex = match[1] ?? match[2] ?? match[3] ?? match[4];
+      if (match[4] && /^\d[\d,.]*\s+(?:[A-Za-z]{2,}|\p{Script=Han})/u.test(tex)) continue;
+      pendingMath.push({node, index: match.index, length: match[0].length, tex,
+        display: match[1] !== undefined || match[3] !== undefined});
+    }
+  }
+  for (const script of prose.querySelectorAll('script[type^="math/tex"]')) {
+    pendingMath.push({node: script, tex: script.textContent, display: script.type.includes('display')});
+  }
+  if (pendingMath.length) {
+    import(mathModule.href).then(({default: katex}) => {
+      // Work backwards so earlier character offsets stay valid.
+      for (const {node, index, length, tex, display} of pendingMath.reverse()) {
+        const wrapper = document.createElement('span');
+        wrapper.className = display ? 'math-block' : 'math-inline';
+        try {
+          katex.render(tex, wrapper, {displayMode: display, output: 'mathml', trust: false});
+        } catch {
+          continue;
+        }
+        if (node.nodeType === Node.TEXT_NODE) {
+          node.splitText(index + length);
+          node.splitText(index).replaceWith(wrapper);
+        } else {
+          node.replaceWith(wrapper);
+        }
+      }
+    }).catch(() => { /* Keep readable source when an offline request fails. */ });
+  }
+
   // A pixel offset belongs to the old typesetting. Keep a passage reference
   // for history restores that change the article's style while it is away.
   window.addEventListener('pagehide', () => {
@@ -41,9 +81,56 @@
     }
   }
 
+  for (const image of prose.querySelectorAll('img:not([loading])')) image.loading = 'lazy';
+
   // Native anchors keep the directory useful with keyboard navigation and history.
-  const headings = Array.from(prose.querySelectorAll('h2, h3'));
-  if (headings.length >= 2) {
+  const article = prose.closest('.article-layout');
+  const headings = Array.from(prose.querySelectorAll('h2,h3'));
+  if (article && headings.length >= 2) {
+    const desktop = document.createElement('aside');
+    desktop.className = 'toc';
+    const title = document.createElement('h3');
+    title.textContent = '文章目录 / CONTENTS';
+    desktop.append(title);
+    const mobile = document.createElement('details');
+    mobile.className = 'mobile-toc';
+    const summary = document.createElement('summary');
+    summary.textContent = '文章目录';
+    mobile.append(summary);
+    const links = [];
+    for (const [i, heading] of headings.entries()) {
+      if (!heading.id) {
+        let id = 'section-' + i;
+        while (document.getElementById(id)) id += '-';
+        heading.id = id;
+      }
+      const link = document.createElement('a');
+      link.href = '#' + encodeURIComponent(heading.id);
+      link.textContent = heading.textContent;
+      desktop.append(link);
+      mobile.append(link.cloneNode(true));
+      links.push(link);
+    }
+    article.append(desktop);
+    prose.before(mobile);
+    let scheduled = false;
+    function highlight() {
+      scheduled = false;
+      let current = 0;
+      headings.forEach((heading, i) => { if (heading.getBoundingClientRect().top <= 40) current = i; });
+      links.forEach((link,i) => {
+        if (i === current) link.setAttribute('aria-current','location');
+        else link.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', () => {
+      if (!scheduled) requestAnimationFrame(highlight);
+      scheduled = true;
+    }, {passive:true});
+    highlight();
+  }
+
+  if (!article && prose.closest('.reading-wrap') && headings.length >= 2) {
     const wide = window.matchMedia('(min-width: 1120px)');
     const section = document.createElement('div');
     section.className = 'reading-sections';
