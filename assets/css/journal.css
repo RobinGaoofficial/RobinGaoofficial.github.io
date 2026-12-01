@@ -1,6 +1,6 @@
 /* Only loaded for the optional 留白 layout. The prototype supplies the shared page styles. */
 :root { --blue:var(--accent); --soft:var(--accent-soft); --paper:var(--bg); --code:var(--surface); --ui-font:var(--sans); }
-[hidden],html[data-theme=light] .theme-sun,html[data-theme=dark] .theme-moon {display:none!important}
+[hidden],html[data-theme=light] .theme-moon,html[data-theme=dark] .theme-sun {display:none!important}
 .skip,.sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .skip:focus {width:auto;height:auto;clip-path:none;padding:6px 12px;background:var(--bg);z-index:2}
 .feature-grid.single {grid-template-columns:1fr}

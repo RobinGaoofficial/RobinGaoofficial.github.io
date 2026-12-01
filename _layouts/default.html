@@ -35,7 +35,7 @@
 <script>
 if (document.documentElement.dataset.style === 'journal') {
   document.getElementById('classic-css').disabled = true;
-  for (const href of ["{{ '/assets/css/template.css' | relative_url }}", "{{ '/assets/css/journal.css' | relative_url }}"{% if page.url == '/search.html' %}, "{{ '/assets/css/search.css' | relative_url }}"{% endif %}]) {
+  for (const href of ["{{ '/assets/css/template.css' | relative_url }}", "{{ '/assets/css/journal.css' | relative_url }}?v={{ site.time | date: '%s' }}"{% if page.url == '/search.html' %}, "{{ '/assets/css/search.css' | relative_url }}"{% endif %}]) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
