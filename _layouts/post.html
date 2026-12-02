@@ -20,6 +20,7 @@ layout: default
 <article class="reading">
 {% include article-title.html %}
 <div class="prose">{{ content }}</div>
+{% if page.url == '/about.html' %}{% include reading-style.html %}{% endif %}
 {% if page.collection == 'posts' %}{% include post-interactions.html %}{% endif %}
 </article>
 <nav class="post-navigation" aria-label="相邻文章">

@@ -9,7 +9,7 @@
 <div class="page-head"><div class="eyebrow">About</div><h1>关于本站</h1><p>一个开放、独立、持续生长的个人博客。</p></div>
 <div class="page-body info-page"><div data-move=".prose"></div>
 <p><a href="{{ '/search.html?search=1' | relative_url }}">高级搜索</a> · <a href="{{ '/feed.xml' | relative_url }}">RSS 订阅</a> · <a href="{{ '/content-use.html' | relative_url }}">内容使用说明</a> · <a href="mailto:contact@gaobinbin.dev">联系作者</a></p>
-<label>阅读风格 <select id="style-choice"><option value="auto">自动</option><option value="tech">科技</option><option value="humanities">人文</option><option value="journal">留白</option></select></label></div>
+<div data-move="#style-choice"></div></div>
 {% elsif page.url == '/404.html' %}
 <div class="page-head"><div class="eyebrow">404</div><h1>文章不存在</h1><p>请从归档重新选择文章。</p></div><div class="page-body"><a class="small-link" href="{{ '/archive.html' | relative_url }}">返回归档 →</a></div>
 {% elsif page.layout == 'post' %}

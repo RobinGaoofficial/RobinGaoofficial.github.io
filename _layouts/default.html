@@ -43,6 +43,7 @@ if (document.documentElement.dataset.style === 'journal') {
   }
 }
 </script>
+{% if page.url == '/about.html' %}<link rel="stylesheet" href="{{ '/assets/css/reading-style.css' | relative_url }}?v={{ site.time | date: '%s' }}">{% endif %}
 </head>
 <body>
 <a class="skip" href="#content">跳到正文</a>
@@ -56,12 +57,6 @@ if (document.documentElement.dataset.style === 'journal') {
 </nav>
 
 <div class="appearance-controls">
-<select id="style-choice" aria-label="网站风格" hidden>
-  <option value="auto">默认（科技）</option>
-  <option value="tech">科技</option>
-  <option value="humanities">人文</option>
-  <option value="journal">留白</option>
-</select>
 <button
   id="theme-toggle"
   class="theme-toggle"

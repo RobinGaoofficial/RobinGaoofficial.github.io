@@ -170,16 +170,16 @@
 
   function bindStyleChoice() {
     const choice = document.getElementById('style-choice');
-    if (!choice) return;
+    const options = choice ? choice.querySelectorAll('input[type="radio"]') : [];
     const root = document.documentElement;
     function preference() {
       try { return localStorage.getItem('blog-style'); } catch (_) { return null; }
     }
     function updateMenu(manual) {
-      choice.value = manual || 'auto';
+      for (const option of options) option.checked = option.value === (manual || 'tech');
     }
     updateMenu(preference());
-    choice.hidden = false;
+    if (choice) choice.hidden = false;
 
     function switchStyle(value) {
       const style = value === 'humanities' ? value : 'tech';
@@ -209,8 +209,8 @@
       if (root.dataset.style === 'journal' || preference() === 'journal') return;
       applyChoice(preference());
     }
-    choice.addEventListener('change', () => {
-      const manual = choice.value === 'auto' ? null : choice.value;
+    for (const option of options) option.addEventListener('change', () => {
+      const manual = option.value === 'tech' ? null : option.value;
       const changeLayout = manual === 'journal' || root.dataset.style === 'journal';
       try {
         if (manual) localStorage.setItem('blog-style', manual);

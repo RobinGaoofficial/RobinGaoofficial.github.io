@@ -8,32 +8,35 @@ const template = fs.readFileSync('_includes/article-style.html', 'utf8');
 const startup = fs.readFileSync('_includes/style-start.js', 'utf8');
 const controls = fs.readFileSync('assets/js/theme.js', 'utf8');
 
-test('cached pages reconcile changed preferences without discarding an automatic history style', () => {
+test('about radios restore, save and clear preferences and synchronize with other tabs', () => {
   const win = new EventTarget(), doc = new EventTarget(), menu = new EventTarget();
   const root = {dataset:{recommended:'humanities',style:'tech',styleSource:'auto'}};
   let manual = null;
   const storage = {getItem:key=>key === 'blog-style' ? manual : null,
     setItem:(_,value)=>{manual=value;}, removeItem:()=>{manual=null;}};
   Object.assign(doc, {documentElement:root, getElementById:()=>menu, querySelector:()=>null, querySelectorAll:()=>[]});
-  menu.querySelector = () => ({});
+  const options = ['tech', 'humanities', 'journal'].map(value => Object.assign(new EventTarget(), {value}));
+  menu.querySelectorAll = () => options;
   win.matchMedia = () => new EventTarget();
   const ctx = {window:win, document:doc, localStorage:storage, Event};
   vm.runInNewContext(controls, ctx);
   const restore = () => win.dispatchEvent(Object.assign(new Event('pageshow'), {persisted:true}));
   restore();
   assert.equal(root.dataset.style, 'tech');
-  menu.value = 'humanities';
-  menu.dispatchEvent(new Event('change'));
+  assert.equal(options[0].checked, true);
+  options[1].dispatchEvent(new Event('change'));
   assert.equal(root.dataset.styleSource, 'manual');
   assert.equal(root.dataset.style, 'humanities');
-  manual = null;
+  assert.equal(manual, 'humanities');
+  options[0].dispatchEvent(new Event('change'));
+  assert.equal(manual, null);
   restore();
   assert.equal(root.dataset.style, 'tech');
   assert.equal(root.dataset.styleSource, 'auto');
-  manual = 'tech';
+  manual = 'humanities';
   win.dispatchEvent(Object.assign(new Event('storage'), {key:'blog-style'}));
-  assert.equal(root.dataset.style, 'tech');
-  assert.equal(menu.value, 'tech');
+  assert.equal(root.dataset.style, 'humanities');
+  assert.equal(options[1].checked, true);
 });
 
 test('explicit style takes priority, then category, then tag, with technology fallback', async () => {

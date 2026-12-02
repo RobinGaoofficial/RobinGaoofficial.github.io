@@ -2,17 +2,6 @@
 [data-style="humanities"] .tech-only { display: none; }
 [data-style="humanities"] .humanities-only { display: block; }
 .appearance-controls { display: flex; align-items: center; gap: 4px; }
-#style-choice {
-  min-height: 44px;
-  padding-inline: 5px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-#style-choice option { background: var(--surface); color: var(--ink); }
 @media (max-width: 700px) {
   .header-actions { column-gap: 6px; }
   .appearance-controls { margin-inline-start: auto; }
