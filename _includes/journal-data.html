@@ -1,5 +1,4 @@
-{%- assign legacy = site.pages | where: "url", "/posts/hello-world.html" -%}
-{%- assign articles = site.posts | concat: legacy | sort_natural: "date" | reverse -%}
+{%- assign articles = site.posts -%}
 {%- capture topics -%}{%- for entry in articles -%}{%- for name in entry.categories -%}{{ name }}|{%- endfor -%}{%- endfor -%}{%- endcapture -%}
 {%- assign topics = topics | split: "|" | uniq | sort -%}
 {% include {{ include.view }} %}

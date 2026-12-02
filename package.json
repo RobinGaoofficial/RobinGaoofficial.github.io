@@ -1,6 +1,8 @@
 {
   "private": true,
   "scripts": {
+    "assets:versions": "node tools/asset-versions.cjs",
+    "pretest": "node tools/asset-versions.cjs --check",
     "test": "node --test",
     "vendor:waline": "node tools/sync-waline.cjs"
   },

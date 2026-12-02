@@ -11,13 +11,14 @@ engine.registerFilter('xml_escape', value => String(value).replace(/&/g, '&amp;'
 engine.registerFilter('date_to_rfc822', value => new Date(value).toUTCString());
 engine.registerFilter('normalize_whitespace', value => value.replace(/\s+/g, ' '));
 const posts = Array.from({length: 55}, (_, i) => ({ title: `标题 & <${i}>`, url: `/posts/post-${i}.html`, date: '2026-11-17', excerpt: '<p>文字 & 更多</p>', categories: ['随笔 & 学习'] }));
+posts[1] = { ...posts[1], url: '/posts/hello-world.html' };
 const context = { site: {title: '博客 & 笔记', description: '记录 <思考>', time: '2026-11-17', posts} };
 const render = name => engine.parseAndRender(read(name).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ''), context);
 
-test('RSS includes escaped recent entries, stable absolute GUIDs and legacy article', async () => {
+test('RSS includes escaped recent entries, stable absolute GUIDs and the first post', async () => {
   const xml = await render('feed.xml');
   assert.ok(xml.startsWith('<?xml'));
-  assert.equal((xml.match(/<item>/g) || []).length, 51);
+  assert.equal((xml.match(/<item>/g) || []).length, 50);
   assert.match(xml, /标题 &amp; &lt;0&gt;/);
   assert.match(xml, /文字 &amp; 更多/);
   assert.match(xml, /<guid isPermaLink="true">https:\/\/gaobinbin.dev\/posts\/post-0.html<\/guid>/);
@@ -26,7 +27,7 @@ test('RSS includes escaped recent entries, stable absolute GUIDs and legacy arti
 });
 test('sitemap includes all posts and public pages but no internal or error pages', async () => {
   const xml = await render('sitemap.xml');
-  assert.equal((xml.match(/<loc>/g) || []).length, 61);
+  assert.equal((xml.match(/<loc>/g) || []).length, 60);
   assert.match(xml, /https:\/\/gaobinbin.dev\/content-use.html/);
   assert.match(xml, /post-54.html/);
   assert.doesNotMatch(xml, /404.html|_drafts|\/docs\/|\/services\/|\{%|\{\{/);
@@ -47,4 +48,11 @@ test('crawler policy blocks known training bots while leaving search available',
   assert.match(robots, /User-agent: \*\r?\nAllow: \//);
   assert.doesNotMatch(robots, /User-agent: (Googlebot|bingbot|OAI-SearchBot|Claude-SearchBot)/);
   assert.match(robots, /Sitemap: https:\/\/gaobinbin.dev\/sitemap.xml/);
+});
+
+test('post layout uses content-versioned local assets', async () => {
+  const html = await renderPost();
+  for (const asset of ['site.css', 'theme.js', 'reading.js']) {
+    assert.ok(new RegExp(asset + '\\?v=[a-f0-9]{16}"').test(html), asset);
+  }
 });

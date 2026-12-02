@@ -1,5 +1,5 @@
 {%- assign card_type = 'website' -%}
-{%- if page.collection == 'posts' or page.url == '/posts/hello-world.html' -%}
+{%- if page.collection == 'posts' -%}
   {%- assign card_type = 'article' -%}
 {%- endif -%}
 {%- assign summary = page.description | strip_html | strip -%}

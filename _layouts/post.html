@@ -1,9 +1,9 @@
 ---
 layout: default
 ---
-<div class="reading-wrap{% if page.collection == 'posts' or page.url == '/posts/hello-world.html' %} book-article{% endif %}">
+<div class="reading-wrap{% if page.collection == 'posts' %} book-article{% endif %}">
 <a class="back-link" href="{{ '/' | relative_url }}">← 返回首页</a>
-{% if page.collection == 'posts' or page.url == '/posts/hello-world.html' %}
+{% if page.collection == 'posts' %}
 <script>
 {
   const link = document.currentScript.previousElementSibling;

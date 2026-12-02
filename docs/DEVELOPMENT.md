@@ -21,7 +21,7 @@
 | `archive.html`、`categories.html` | 归档和分类 |
 | `about.md`、`404.html` | 普通内容页，不启用文章互动 |
 | `_posts`、`_drafts`、`templates` | 正式文章、草稿、写作模板 |
-| `posts/hello-world.html` | 历史手写文章，不在 site.posts 集合 |
+| `_posts/2026-11-11-hello-world.md` | 首篇文章，保留原 HTML 正文和永久链接 |
 | `assets/css` | 基础、阅读、搜索、星球、互动样式 |
 | `assets/js/theme.js`、`reading.js` | 主题、目录、代码与图片增强 |
 | `assets/js/post-browser.js`、`search.js`、`filter-controls.js` | 查询、排序、分页、筛选 UI |
@@ -44,13 +44,15 @@ node tools/preview-interactions.cjs
 
 预览工具为互动页面夹具，访问 http://127.0.0.1:4174/posts/interaction-preview.html 。`?disabled` 测试无后端，`?offline` 测试断线；临时计数不证明生产数据库、注册或发信正常。
 
+修改站点 CSS、JS 或其 `include_relative` 组件后，运行 `npm run assets:versions` 并一起提交更新的 `_data/asset_versions.json`。只修改文章时无需更新清单。
+
 完整站点需要 Jekyll 环境。本仓库目前没有 Gemfile，也没有将 Ruby 工具链固定到锁文件；普通 HTTP 静态服务器不能执行 Liquid。配置与 GitHub Pages 兼容的 Ruby/Jekyll 环境后可运行 `jekyll serve`，正式发布仍以 Pages 构建为准。不要把未经验证的本地渲染当作完整线上验证。
 
 Windows PowerShell 使用 `Get-Content 文件 -Encoding UTF8`，尤其是 JSON 接 `ConvertFrom-Json` 时。写入使用 UTF-8，避免系统默认编码损坏中文。执行 JavaScript 修改后必须运行 `npm test`。
 
 ## 文章与搜索约定
 
-文章路径 `/posts/:title.html` 是持久标识。首页默认新到旧，Jekyll `page.next` 是更新文章，放左侧；`page.previous` 是更早文章，放右侧。历史 hello-world 独立于 `_posts`，首页、归档、RSS、地图有单独兼容入口，迁移时必须同步去重。
+文章路径 `/posts/:title.html` 是持久标识。首页默认新到旧，Jekyll `page.next` 是更新文章，放左侧；`page.previous` 是更早文章，放右侧。《你好，世界！》通过文章头部的 permalink 保留原网址。
 
 搜索数据来自卡片 `data-search` 中去标签的正文；展示摘要截断并不限制搜索范围。分类使用文章首个分类。URL 参数为 q、category、month、from、to、sort；分页每页 6 篇，页码不写入 URL。月份与日期范围互斥，收起不重置，带条件自动展开。改变参数规则需同时检查 URL 恢复、清除、计数和浏览器前进后退行为。
 
@@ -58,7 +60,7 @@ Windows PowerShell 使用 `Get-Content 文件 -Encoding UTF8`，尤其是 JSON �
 
 ## 订阅、SEO 与抓取
 
-RSS2 由 Liquid 生成最近 50 篇摘要以及历史文章，guid 使用永久链接，文本 XML 转义，日期 RFC822。sitemap 明确列出公开页面与所有正式文章，不包含草稿、404、内部文档或后台。不伪造 lastmod；新增普通页面需手动加入 paths 列表。新文章自动进入两者。
+RSS2 由 Liquid 生成最近 50 篇文章的摘要，guid 使用永久链接，文本 XML 转义，日期 RFC822。sitemap 明确列出公开页面与所有正式文章，不包含草稿、404、内部文档或后台。不伪造 lastmod；新增普通页面需手动加入 paths 列表。新文章自动进入两者。
 
 默认模板提供 canonical、RSS autodiscovery 和 index,follow；404 为 noindex,follow。robots 的通配规则允许普通搜索，GPTBot、ClaudeBot、Google-Extended、CCBot 分组禁止抓取。独立搜索与用户请求机器人继续通过通配规则访问。它不具备身份校验、访问封禁或追溯删除能力；不要承诺已收录或绝对禁止训练。
 

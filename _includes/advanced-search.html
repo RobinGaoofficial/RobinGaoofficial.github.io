@@ -32,4 +32,4 @@
 <div class="post-grid">{% for post in articles %}{% include post-row.html searchable=true %}{% endfor %}</div>
 <p id="empty-state" class="empty-state" hidden>没有找到相关文章，试试其他条件。</p></section>
 <nav id="pagination" class="pagination" aria-label="文章分页" hidden></nav>
-<script src="{{ '/assets/js/home-search.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ '/assets/js/home-search.js' | relative_url }}?v={{ site.data.asset_versions['/assets/js/home-search.js'] }}" defer></script>
