@@ -176,9 +176,6 @@
       try { return localStorage.getItem('blog-style'); } catch (_) { return null; }
     }
     function updateMenu(manual) {
-      const auto = choice.querySelector('[value="auto"]');
-      auto.textContent = manual ? '自动（按文章）' :
-        (root.dataset.style === 'humanities' ? '人文 · 自动' : '科技 · 自动');
       choice.value = manual || 'auto';
     }
     updateMenu(preference());
@@ -202,16 +199,15 @@
         scrollBy({ top: after.top - before.top + fraction * (after.height - before.height), behavior: 'instant' });
       }
     }
-    function applyChoice(manual, autoStyle) {
-      switchStyle(manual || autoStyle);
+    function applyChoice(manual) {
+      switchStyle(manual || 'tech');
       root.dataset.styleSource = manual ? 'manual' : 'auto';
       document.dispatchEvent(new Event('blog-style-change'));
       updateMenu(manual);
     }
     function reconcile() {
       if (root.dataset.style === 'journal' || preference() === 'journal') return;
-      const automatic = root.dataset.styleSource === 'manual' ? root.dataset.recommended : root.dataset.style;
-      applyChoice(preference(), automatic);
+      applyChoice(preference());
     }
     choice.addEventListener('change', () => {
       const manual = choice.value === 'auto' ? null : choice.value;
@@ -221,7 +217,7 @@
         else localStorage.removeItem('blog-style');
       } catch (_) {}
       if (changeLayout) location.reload();
-      else applyChoice(manual, root.dataset.recommended);
+      else applyChoice(manual);
     });
     window.addEventListener('storage', event => {
       if (event.key === 'blog-style' || event.key === null) {
