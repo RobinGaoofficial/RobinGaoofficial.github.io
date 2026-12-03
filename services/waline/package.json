@@ -4,6 +4,5 @@
   "private": true,
   "packageManager": "pnpm@11.25.0",
   "engines": { "node": "24.x" },
-  "scripts": { "postinstall": "node patch-dashboard.cjs" },
   "dependencies": { "@waline/vercel": "1.43.7" }
 }
