@@ -1,6 +1,0 @@
-diff --git a/src/middleware/dashboard.js b/src/middleware/dashboard.js
---- a/src/middleware/dashboard.js
-+++ b/src/middleware/dashboard.js
-@@ -18,1 +18,1 @@
--    window.oauthServices = ${JSON.stringify(ctx.state.oauthServices || [])};
-+    window.oauthServices = ${JSON.stringify((ctx.state.oauthServices || []).filter(({ name }) => name !== 'weibo'))};

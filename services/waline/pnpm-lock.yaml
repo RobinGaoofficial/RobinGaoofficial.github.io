@@ -4,16 +4,13 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  '@waline/vercel@1.43.7': fffe32689d66dbcd020a3ce70714a00fc9f7fd4a9c518c135f5e6365cad55c6e
-
 importers:
 
   .:
     dependencies:
       '@waline/vercel':
         specifier: 1.43.7
-        version: 1.43.7(patch_hash=fffe32689d66dbcd020a3ce70714a00fc9f7fd4a9c518c135f5e6365cad55c6e)(@noble/hashes@1.8.0)(@types/node@26.6.6)(aws4@1.13.2)(debug@4.4.3)
+        version: 1.43.7(@noble/hashes@1.8.0)(@types/node@26.6.6)(aws4@1.13.2)(debug@4.4.3)
 
 packages:
 
@@ -2130,7 +2127,7 @@ snapshots:
     dependencies:
       '@types/node': 26.6.6
 
-  '@waline/vercel@1.43.7(patch_hash=fffe32689d66dbcd020a3ce70714a00fc9f7fd4a9c518c135f5e6365cad55c6e)(@noble/hashes@1.8.0)(@types/node@26.6.6)(aws4@1.13.2)(debug@4.4.3)':
+  '@waline/vercel@1.43.7(@noble/hashes@1.8.0)(@types/node@26.6.6)(aws4@1.13.2)(debug@4.4.3)':
     dependencies:
       '@cloudbase/node-sdk': 3.18.7(debug@4.4.3)
       '@koa/cors': 5.0.0
