@@ -26,7 +26,7 @@
 {% if page.layout == 'post' and page.collection == 'posts' %}
 {% if site.waline.server_url and site.waline.server_url != '' %}
 <link rel="preconnect" href="{{ site.waline.server_url | escape }}" crossorigin>
-<link rel="modulepreload" href="{{ '/assets/vendor/waline/waline.js' | relative_url }}?v=3.16.2-profile2">
+<link rel="modulepreload" href="{{ '/assets/vendor/waline/waline.js' | relative_url }}?v=3.16.2-avatar1">
 <link rel="stylesheet" href="{{ '/assets/vendor/waline/waline.css' | relative_url }}?v=3.16.2" media="print" onload="this.media='all'">
 {% endif %}
 <link rel="stylesheet" href="{{ '/assets/css/interactions.css' | relative_url }}?v={{ site.data.asset_versions['/assets/css/interactions.css'] }}">

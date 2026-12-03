@@ -1,4 +1,4 @@
-<section class="post-interactions" data-post-interactions data-url="{{ page.url | absolute_url | escape }}" data-title="{{ page.title | escape }}" data-server-url="{{ site.waline.server_url | default: '' | escape }}" data-client-module="{{ '/assets/vendor/waline/waline.js' | relative_url }}?v=3.16.2-profile2" aria-label="文章互动">
+<section class="post-interactions" data-post-interactions data-url="{{ page.url | absolute_url | escape }}" data-title="{{ page.title | escape }}" data-server-url="{{ site.waline.server_url | default: '' | escape }}" data-client-module="{{ '/assets/vendor/waline/waline.js' | relative_url }}?v=3.16.2-avatar1" aria-label="文章互动">
   <div class="article-actions">
     {% if site.waline.server_url and site.waline.server_url != '' %}
     <button class="article-action" type="button" data-like aria-pressed="false" disabled>
@@ -25,6 +25,16 @@
     <p class="comments-intro">欢迎分享你的想法。注册或登录后即可评论，邮箱不会公开。</p>
     <div class="service-message"><p class="interaction-status" data-service-status role="status"></p><button class="article-action" data-service-retry type="button" hidden>重新连接</button></div>
     <div data-comments></div>
+    <dialog class="avatar-dialog" data-avatar-dialog aria-labelledby="avatar-heading">
+      <h3 id="avatar-heading">更换头像</h3>
+      <img data-avatar-preview width="96" height="96" alt="新头像预览" hidden>
+      <label>选择图片 <input type="file" accept="image/jpeg,image/png,image/webp" data-avatar-file></label>
+      <p>支持 JPG、PNG、WebP，最大 10 MB。图片将从中心裁切。</p>
+      <p data-avatar-status role="status"></p>
+      <button type="button" class="article-action" data-avatar-cancel>取消</button>
+      <button type="button" class="article-action" data-avatar-save disabled>保存</button>
+    </dialog>
+    <p class="interaction-status" data-avatar-result role="status"></p>
     <noscript><p class="comments-intro">启用 JavaScript 后即可查看评论和参与讨论。</p></noscript>
   </section>
   {% endif %}

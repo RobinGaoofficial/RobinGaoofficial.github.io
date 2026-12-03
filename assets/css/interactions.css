@@ -29,3 +29,17 @@
 @media(max-width:700px){.post-interactions{margin-top:28px;padding-top:22px}.article-actions{gap:8px}.article-action{padding:8px 12px}.article-comments{margin-top:28px}.post-interactions .wl-editor{font-size:16px}.post-interactions .wl-panel{margin-top:12px}}
 @media(max-width:480px){.article-actions{display:grid;grid-template-columns:1fr 1fr}.article-actions>a{grid-column:1/-1}.article-action{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.article-action{transition:none}}
+
+.avatar-dialog {
+  box-sizing: border-box;
+  width: min(24rem, 92vw);
+  padding: 1.5rem;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  color: CanvasText;
+  background: Canvas;
+}
+.avatar-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.avatar-dialog img:not([hidden]) { display: block; margin: 1rem auto; border-radius: 50%; }
+.avatar-dialog input { display: block; max-width: 100%; margin-top: .5rem; }
+.blog-avatar-change { font: inherit; color: inherit; background: transparent; border: 0; text-decoration: underline; cursor: pointer; }

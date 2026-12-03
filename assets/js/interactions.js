@@ -1,6 +1,118 @@
 (function () {
   'use strict';
 
+  function avatarCrop(width, height) {
+    const side = Math.min(width, height);
+    return [(width - side) / 2, (height - side) / 2, side, side];
+  }
+
+  async function avatarThumbnail(file) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+      throw new Error('请选择 JPG、PNG 或 WebP 图片。');
+    if (file.size > 10 * 1024 * 1024) throw new Error('请选择 10 MB 以内的图片。');
+    const url = URL.createObjectURL(file);
+    try {
+      const photo = new Image();
+      photo.src = url;
+      await photo.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, 160, 160);
+      ctx.drawImage(photo, ...avatarCrop(photo.naturalWidth, photo.naturalHeight), 0, 0, 160, 160);
+      for (const quality of [0.9, 0.75, 0.55, 0.35]) {
+        const data = canvas.toDataURL('image/jpeg', quality);
+        if (data.startsWith('data:image/jpeg;base64,') && data.split(',')[1].length <= 32768) return data;
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    throw new Error('无法生成头像，请换一张图片。');
+  }
+
+  function updateCommentAvatars(threads, userId, avatar) {
+    for (const root of threads) {
+      const comments = [root, ...(root.children || [])];
+      const authored = new Set();
+      for (const comment of comments) {
+        if (comment.user_id != null && String(comment.user_id) === String(userId)) {
+          comment.avatar = avatar;
+          authored.add(String(comment.objectId));
+        }
+      }
+      for (const reply of comments) {
+        if (reply.reply_user && authored.has(String(reply.pid))) reply.reply_user.avatar = avatar;
+      }
+    }
+  }
+
+  async function saveAvatar(serverURL, token, avatar, request = fetch) {
+    const response = await request(serverURL.replace(/\/$/, '') + '/api/user', {
+      method: 'PUT', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar }),
+    });
+    if ([401, 403].includes(response.status)) throw new Error('请重新登录后再保存头像。');
+    const result = await response.json();
+    if ([401, 403].includes(Number(result.errno))) throw new Error('请重新登录后再保存头像。');
+    if (!response.ok || result.errno !== 0) throw new Error('头像保存失败，请重试。');
+  }
+
+  function avatarEditor(root, serverURL) {
+    const dialog = root.querySelector('[data-avatar-dialog]');
+    const file = dialog.querySelector('[data-avatar-file]');
+    const preview = dialog.querySelector('[data-avatar-preview]');
+    const status = dialog.querySelector('[data-avatar-status]');
+    const save = dialog.querySelector('[data-avatar-save]');
+    const cancel = dialog.querySelector('[data-avatar-cancel]');
+    const result = root.querySelector('[data-avatar-result]');
+    let session, thumbnail, revision = 0;
+    file.onchange = async () => {
+      if (!file.files.length) return;
+      const attempt = ++revision;
+      save.disabled = preview.hidden = true;
+      status.textContent = '正在生成预览…';
+      try {
+        const data = await avatarThumbnail(file.files[0]);
+        if (attempt !== revision) return;
+        thumbnail = preview.src = data;
+        save.disabled = preview.hidden = false;
+        status.textContent = '';
+      } catch (error) {
+        if (attempt === revision) status.textContent = error.name === 'Error' ? error.message : '无法读取图片，请重新选择。';
+      }
+    };
+    cancel.onclick = () => dialog.close();
+    dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+    dialog.onclose = () => { revision++; thumbnail = session = null; preview.removeAttribute('src'); };
+    save.onclick = async () => {
+      const { user, comments, token } = session;
+      save.disabled = file.disabled = cancel.disabled = true;
+      status.textContent = '正在保存…';
+      try {
+        if (user.value.token !== token) throw new Error('账号已切换，请重新打开头像设置。');
+        await saveAvatar(serverURL, token, thumbnail);
+        if (user.value.token !== token) throw new Error('账号已切换，请重新打开头像设置。');
+        updateCommentAvatars(comments(), user.value.objectId, thumbnail);
+        user.value = { ...user.value, avatar: thumbnail };
+        result.textContent = '头像已更新。';
+        dialog.close();
+      } catch (error) {
+        status.textContent = error.name === 'Error' ? error.message : '头像保存失败，请检查网络后重试。';
+      } finally {
+        save.disabled = file.disabled = cancel.disabled = false;
+      }
+    };
+    return (user, comments) => {
+      if (dialog.open || !user.value.token) return;
+      session = { user, comments, token: user.value.token };
+      file.value = status.textContent = result.textContent = '';
+      save.disabled = preview.hidden = true;
+      dialog.showModal();
+      file.click();
+    };
+  }
+
   function articleIdentity(href) {
     const url = new URL(href);
     url.search = '';
@@ -197,6 +309,7 @@
         const url = new URL(root.dataset.clientModule, document.baseURI);
         if (commentAttempts++) url.searchParams.set('retry', commentAttempts);
         const api = await import(url.href);
+        api.setAvatarEditor(avatarEditor(root, serverURL));
         api.init({
           el: root.querySelector('[data-comments]'), serverURL, path: identity.path,
           lang: 'zh-CN', login: 'force', dark: 'html[data-theme="dark"]',
@@ -222,7 +335,7 @@
     await Promise.all(Object.keys(tasks).map(run));
   }
 
-  if (typeof module === 'object' && module.exports) module.exports = { articleIdentity, shareArticle, createCounters };
+  if (typeof module === 'object' && module.exports) module.exports = { articleIdentity, shareArticle, createCounters, avatarCrop, updateCommentAvatars, saveAvatar };
   if (typeof document !== 'undefined') {
     const root = document.querySelector('[data-post-interactions]');
     if (root) mount(root);
