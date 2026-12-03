@@ -14,7 +14,7 @@ think.app.use(async (ctx, next) => {
   await next();
   if (!ctx.path.startsWith('/ui/') || typeof ctx.body !== 'string') return;
   ctx.body = ctx.body.replace(/(window\.oauthServices = )(\[[^\n]*\]);/, (_, assignment, json) => {
-    const visible = JSON.parse(json).filter(({ name }) => name !== 'weibo');
+    const visible = JSON.parse(json).filter(({ name }) => name !== 'weibo' && name !== 'twitter');
     return assignment + JSON.stringify(visible) + ';';
   });
 });
