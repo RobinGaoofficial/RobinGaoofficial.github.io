@@ -24,10 +24,10 @@
 <link rel="alternate" type="application/rss+xml" title="{{ site.title | escape }}" href="{{ '/feed.xml' | absolute_url }}">
 <meta name="robots" content="{% if page.url == '/404.html' %}noindex,follow{% else %}index,follow{% endif %}">
 {% if page.layout == 'post' and page.collection == 'posts' %}
-{% if site.waline.server_url and site.waline.server_url != '' %}
-<link rel="preconnect" href="{{ site.waline.server_url | escape }}" crossorigin>
-<link rel="modulepreload" href="{{ '/assets/vendor/waline/waline.js' | relative_url }}?v=3.16.2-avatar1">
-<link rel="stylesheet" href="{{ '/assets/vendor/waline/waline.css' | relative_url }}?v=3.16.2" media="print" onload="this.media='all'">
+{% if site.interactions.server_url and site.interactions.server_url != '' %}
+<link rel="preconnect" href="{{ site.interactions.server_url | escape }}" crossorigin>
+<link rel="stylesheet" href="{{ site.interactions.server_url | escape }}/common.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="{{ site.interactions.server_url | escape }}/discussion.css" media="print" onload="this.media='all'">
 {% endif %}
 <link rel="stylesheet" href="{{ '/assets/css/interactions.css' | relative_url }}?v={{ site.data.asset_versions['/assets/css/interactions.css'] }}">
 <script src="{{ '/assets/js/interactions.js' | relative_url }}?v={{ site.data.asset_versions['/assets/js/interactions.js'] }}" defer></script>
@@ -44,6 +44,7 @@ if (document.documentElement.dataset.style === 'journal') {
 }
 </script>
 {% if page.url == '/about.html' %}<link rel="stylesheet" href="{{ '/assets/css/reading-style.css' | relative_url }}?v={{ site.data.asset_versions['/assets/css/reading-style.css'] }}">{% endif %}
+{% if page.url == '/' or page.url == '/archive.html' %}{% if site.interactions.server_url %}<script defer data-server-url="{{ site.interactions.server_url | escape }}" src="{{ '/assets/js/interaction-stats.js' | relative_url }}?v={{ site.data.asset_versions['/assets/js/interaction-stats.js'] }}"></script>{% endif %}{% endif %}
 </head>
 <body>
 <a class="skip" href="#content">跳到正文</a>

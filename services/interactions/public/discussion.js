@@ -1,0 +1,414 @@
+import { el, button, dialog } from './ui.js';
+import { account } from './account.js';
+import { client } from './client.js';
+const memory = new Map();
+function storage(name, key, value) {
+  try {
+    if (value === undefined) return window[name].getItem(key);
+    window[name].setItem(key, value);
+  } catch {
+    if (value === undefined) return memory.get(key);
+    memory.set(key, value);
+  }
+}
+function gallery(urls, index) {
+  const { modal, content } = dialog('查看图片');
+  const img = el('img', { alt: '评论图片' }),
+    caption = el('span');
+  let zoom = 1,
+    start;
+  function scale(value) {
+    zoom = Math.max(1, Math.min(4, value));
+    img.style.width = zoom * 100 + '%';
+  }
+  function show(step) {
+    index = (index + step + urls.length) % urls.length;
+    img.src = urls[index];
+    caption.textContent = index + 1 + ' / ' + urls.length;
+    scale(1);
+  }
+  const frame = el('div', { className: 'rb-frame' }, img);
+  frame.ontouchstart = (e) => {
+    start = e.touches.length === 1 ? e.touches[0].clientX : null;
+  };
+  frame.ontouchend = (e) => {
+    const delta = e.changedTouches[0].clientX - start;
+    if (start !== null && zoom === 1 && Math.abs(delta) > 60) show(delta < 0 ? 1 : -1);
+    start = null;
+  };
+  modal.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft') show(-1);
+    if (e.key === 'ArrowRight') show(1);
+  };
+  img.ondblclick = () => scale(zoom === 1 ? 2 : 1);
+  content.append(
+    frame,
+    el(
+      'nav',
+      {},
+      button('上一张', () => show(-1)),
+      caption,
+      button('下一张', () => show(1)),
+      button('放大', () => scale(zoom + 0.5)),
+      button('缩小', () => scale(zoom - 0.5)),
+    ),
+  );
+  show(0);
+}
+export async function mount(root) {
+  const base = root.dataset.serverUrl.replace(/\/$/, '');
+  const api = client(base),
+    path = new URL(root.dataset.url).pathname;
+  const visit = storage('sessionStorage', 'robin.visit') || crypto.randomUUID();
+  storage('sessionStorage', 'robin.visit', visit);
+  const [config, user, resource] = await Promise.all([
+    api('/config'),
+    api('/me'),
+    api('/resources', { path, title: root.dataset.title, visit }),
+  ]);
+  const refresh = () => mount(root);
+  const profile = () => account({ api, base, config, user, refresh });
+  const host = root.querySelector('[data-comments]'),
+    like = root.querySelector('[data-like]');
+  const media = (id) => base + '/api/v1/media/' + id;
+  const alert = el('p', { role: 'alert' }),
+    editor = el('div'),
+    list = el('div');
+  host.className = 'rb';
+  host.replaceChildren(
+    alert,
+    el(
+      'header',
+      {},
+      el('strong', {}, resource.comments + ' 条评论'),
+      button(user?.name || '登录 / 注册', profile),
+    ),
+    editor,
+  );
+  document.querySelectorAll('[data-view-count]').forEach((n) => (n.textContent = resource.views));
+  function updateLike(data) {
+    like.disabled = false;
+    like.setAttribute('aria-pressed', String(data.liked));
+    like.querySelector('[data-like-count]').textContent = data.likes;
+    like.querySelector('[data-like-label]').textContent = data.liked ? '已点赞' : '点赞';
+  }
+  updateLike(resource);
+  like.onclick = async () => {
+    like.disabled = true;
+    try {
+      updateLike(
+        await api('/reactions', {
+          resource_id: resource.id,
+          liked: like.getAttribute('aria-pressed') !== 'true',
+        }),
+      );
+    } catch (e) {
+      alert.textContent = e.message;
+    } finally {
+      like.disabled = false;
+    }
+  };
+  function compose(parent = null, edit = null, quote = false) {
+    if (!resource.open) {
+      editor.textContent = '本文已关闭评论';
+      return;
+    }
+    const key = [
+      'robin',
+      user?.id || 'guest',
+      resource.id,
+      edit?.id || parent?.id || 'new',
+      edit ? 'edit' : 'reply',
+    ].join('.');
+    const guestKey = ['robin', 'guest', resource.id, 'new', 'reply'].join('.');
+    const draft =
+      storage('localStorage', key) || (user && !parent && !edit ? storage('localStorage', guestKey) : '');
+    const initial =
+      edit?.body ??
+      (quote
+        ? parent.body
+            .split('\n')
+            .map((line) => '> ' + line)
+            .join('\n') + '\n\n'
+        : '');
+    const input = el('textarea', {
+      rows: 4,
+      maxLength: 10000,
+      ariaLabel: '评论内容',
+      placeholder: '写下你的想法，支持 Markdown…',
+      value: draft || initial,
+    });
+    const preview = el('div', { hidden: true }),
+      images = el('div', { className: 'tools' }),
+      ids = [...(edit?.media || [])];
+    const tools = el('nav'),
+      form = el('form', {}, input, images, tools, preview);
+    editor.replaceChildren(form);
+    if (parent || edit) {
+      form.prepend(el('strong', {}, edit ? '编辑评论' : '回复 ' + parent.name));
+      tools.append(button('取消', () => compose()));
+      input.focus();
+    }
+    let timer,
+      version = 0,
+      uploading = false;
+    const save = () => storage('localStorage', key, input.value);
+    async function render() {
+      const current = ++version;
+      try {
+        const result = await api('/comments/preview', { body: input.value });
+        if (current === version) preview.innerHTML = result.html;
+      } catch (e) {
+        alert.textContent = e.message;
+      }
+    }
+    input.oninput = () => {
+      save();
+      clearTimeout(timer);
+      if (!preview.hidden) timer = setTimeout(render, 350);
+    };
+    function thumbs() {
+      images.replaceChildren();
+      ids.forEach((id, i) =>
+        images.append(
+          el('img', { src: media(id), alt: '待发布图片', width: 72 }),
+          button('移除', () => {
+            ids.splice(i, 1);
+            thumbs();
+          }),
+        ),
+      );
+    }
+    thumbs();
+    async function upload(files) {
+      if (!user) return profile();
+      if (uploading) return;
+      uploading = true;
+      try {
+        for (const file of files) {
+          if (ids.length >= 4) throw Error('最多添加四张图片');
+          if (file.size > config.maxBytes) throw Error('图片过大');
+          ids.push((await api('/media', file)).id);
+          thumbs();
+        }
+      } catch (e) {
+        alert.textContent = e.message;
+      } finally {
+        uploading = false;
+      }
+    }
+    const emoji = el('div', { hidden: true });
+    for (const face of ['🙂', '😄', '❤️', '👍', '🎉', '🤔', '🌱', '☕'])
+      emoji.append(
+        button(face, () => {
+          input.setRangeText(face, input.selectionStart, input.selectionEnd, 'end');
+          input.oninput();
+          input.focus();
+          emoji.hidden = true;
+        }),
+      );
+    form.append(emoji);
+    tools.append(button('表情', () => (emoji.hidden = !emoji.hidden)));
+    if (config.media) {
+      const picker = el('input', {
+        type: 'file',
+        multiple: true,
+        hidden: true,
+        accept: 'image/jpeg,image/png,image/webp',
+      });
+      picker.onchange = () => {
+        upload([...picker.files]);
+        picker.value = '';
+      };
+      tools.append(
+        picker,
+        button('图片', () => picker.click()),
+      );
+      if (matchMedia('(pointer:coarse)').matches) {
+        const camera = picker.cloneNode();
+        camera.capture = 'environment';
+        camera.multiple = false;
+        camera.onchange = () => {
+          upload([...camera.files]);
+          camera.value = '';
+        };
+        tools.append(
+          camera,
+          button('拍照', () => camera.click()),
+        );
+      }
+      input.onpaste = (e) => {
+        if (e.clipboardData.files.length) {
+          e.preventDefault();
+          upload([...e.clipboardData.files]);
+        }
+      };
+      form.ondragover = (e) => e.preventDefault();
+      form.ondrop = (e) => {
+        e.preventDefault();
+        upload([...e.dataTransfer.files]);
+      };
+    }
+    const submit = el('button', { type: 'submit' }, edit ? '保存修改' : user ? '发表评论' : '登录后评论');
+    tools.append(
+      button('预览', () => {
+        preview.hidden = !preview.hidden;
+        if (!preview.hidden) return render();
+      }),
+      submit,
+    );
+    input.onkeydown = (e) => {
+      if (!e.isComposing && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (submit.disabled || uploading) return;
+      if (!user) {
+        await profile();
+        return;
+      }
+      submit.disabled = true;
+      try {
+        const result = await api(
+          edit ? '/comments/' + edit.id : '/comments',
+          { resource_id: resource.id, parent_id: parent?.id, body: input.value, media: ids },
+          edit ? 'PATCH' : 'POST',
+        );
+        storage('localStorage', key, '');
+        if (!parent && !edit) storage('localStorage', guestKey, '');
+        history.replaceState(null, '', '#comment-' + result.id);
+        await refresh();
+      } catch (e) {
+        alert.textContent = e.message;
+      } finally {
+        submit.disabled = false;
+      }
+    };
+    if (draft) save();
+  }
+  compose();
+  const sort = el(
+    'select',
+    { ariaLabel: '评论排序' },
+    ...['最新', '最早', '热门'].map((title, i) => el('option', { value: ['new', 'old', 'hot'][i] }, title)),
+  );
+  host.append(sort, list);
+  function card(row) {
+    const children = el('div', { className: 'rb-children' }),
+      actions = el('nav');
+    const item = el('section', { id: 'comment-' + row.id });
+    if (row.status === 'removed') item.append('此评论已不可见');
+    else {
+      const name = row.website
+        ? el('a', { href: row.website, rel: 'ugc nofollow noreferrer' }, row.name)
+        : row.name;
+      const header = el(
+        'header',
+        {},
+        el(
+          'strong',
+          {},
+          name,
+          row.role === 'owner' ? ' · 博主' : '',
+          row.pinned ? ' · 置顶' : '',
+          row.status === 'pending' ? ' · 待审核' : '',
+        ),
+        el('a', { href: '#' + item.id }, new Date(row.created_at).toLocaleString('zh-CN')),
+      );
+      if (row.avatar_id)
+        header.firstChild.prepend(
+          el('img', {
+            src: media(row.avatar_id),
+            loading: 'lazy',
+            width: 36,
+            height: 36,
+            alt: '',
+            className: 'rb-avatar',
+          }),
+        );
+      const body = el('div');
+      body.innerHTML = row.html;
+      item.append(header, body);
+      const urls = row.media.map(media);
+      urls.forEach((url, i) => {
+        const open = button('', () => gallery(urls, i));
+        open.append(el('img', { src: url, width: 110, loading: 'lazy', alt: '查看图片 ' + (i + 1) }));
+        item.append(open);
+      });
+      if (row.status === 'published') {
+        let liked = row.liked;
+        const reaction = button((liked ? '♥ ' : '♡ ') + row.likes, async () => {
+          if (!user) return profile();
+          const result = await api('/reactions', { comment_id: row.id, liked: !liked });
+          liked = result.liked;
+          reaction.textContent = (liked ? '♥ ' : '♡ ') + result.likes;
+        });
+        actions.append(reaction);
+        if (resource.open)
+          actions.append(
+            button('回复', () => (user ? compose(row) : profile())),
+            button('引用', () => (user ? compose(row, null, true) : profile())),
+          );
+      }
+      if (row.user_id === user?.id) {
+        if (resource.open) actions.append(button('编辑', () => compose(null, row)));
+        actions.append(
+          button('删除', async () => {
+            if (confirm('删除这条评论？')) {
+              await api('/comments/' + row.id, {}, 'DELETE');
+              history.replaceState(null, '', '#comments');
+              await refresh();
+            }
+          }),
+        );
+      }
+    }
+    if (row.replies)
+      actions.append(
+        button('展开 / 收起回复', () =>
+          children.childElementCount ? children.replaceChildren() : load(children, row.id),
+        ),
+      );
+    item.append(actions, children);
+    return item;
+  }
+  async function load(container, parent = '', offset = 0) {
+    const result = await api(
+      '/comments?' + new URLSearchParams({ resource: resource.id, parent, offset, sort: sort.value }),
+    );
+    if (!offset) container.replaceChildren();
+    container.append(...result.items.map(card));
+    if (result.more) {
+      const more = button('加载更多', async () => {
+        await load(container, parent, offset + 10);
+        more.remove();
+      });
+      container.append(more);
+    }
+  }
+  sort.onchange = () => load(list).catch((e) => (alert.textContent = e.message));
+  const target = location.hash.match(/^#comment-([\da-f-]{36})$/i)?.[1];
+  if (target) {
+    let id = target,
+      child;
+    while (id) {
+      const row = (await api('/comments?resource=' + resource.id + '&target=' + id)).items[0];
+      if (!row) break;
+      const item = card(row);
+      if (child) item.lastChild.append(child);
+      child = item;
+      id = row.parent_id;
+    }
+    if (child) {
+      list.append(
+        button('查看全部评论', () => load(list)),
+        child,
+      );
+      document.getElementById('comment-' + target)?.scrollIntoView();
+    } else await load(list);
+  } else await load(list);
+  if (new URL(location.href).searchParams.has('finishLogin')) await profile();
+}

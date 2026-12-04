@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { migrate } from '../database/migrate.js';
+import { handler } from '../src/server.js';
+import { local } from '../local.js';
+import sharp from 'sharp';
+import { TOTP } from 'otpauth';
+test('HTTP registration, ownership, upload, threads, moderation, aliases, counters and logout', async (t) => {
+  process.env.OWNER_BOOTSTRAP = 'true';
+  process.env.AUTH_SECRET = randomUUID();
+  process.env.OWNER_EMAIL = 'owner@example.org';
+  const db = new PGlite();
+  t.after(() => db.close());
+  await migrate(db);
+  await db.exec('set search_path=robin,public');
+  const mail = [],
+    files = new Map();
+  const store = { put: (key, data) => files.set(key, data), get: (key) => files.get(key) };
+  const pool = { connect: async () => ({ query: db.query.bind(db), release() {} }) };
+  const origin = 'https://blog.example.org';
+  const server = local(
+    handler({ pool, outside: db, store, send: (job) => mail.push(job), origin, base: origin }),
+  );
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  let cookie = '';
+  async function api(path, body, method = body ? 'POST' : 'GET', status = 200) {
+    const file = Buffer.isBuffer(body);
+    const res = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1' + path, {
+      method,
+      headers: { origin, cookie, 'content-type': file ? 'image/png' : 'application/json' },
+      body: file ? body : JSON.stringify(body),
+    });
+    if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
+    const data = res.headers.get('content-type')?.includes('image')
+      ? await res.arrayBuffer()
+      : await res.json();
+    assert.equal(res.status, status, path + ' ' + JSON.stringify(data));
+    return data;
+  }
+  async function register(email) {
+    cookie = '';
+    await api('/auth/code', { email, purpose: 'register' });
+    const code = mail.at(-1).body.match(/\d{8}/)[0];
+    await api('/auth/register', { email, code, name: 'Robin', password: 'test-only-password' });
+    return api('/me');
+  }
+  assert.equal((await register(process.env.OWNER_EMAIL)).role, 'owner');
+  await api('/admin/overview');
+  const owner = cookie;
+  const visit = { path: '/a', title: 'A', visit: randomUUID() };
+  const r = await api('/resources', visit);
+  assert.equal(Number((await api('/resources', visit)).views), 1);
+  await api('/admin/resources', { ids: [r.id], action: 'alias', path: '/b' });
+  assert.equal((await api('/resources', { ...visit, path: '/b' })).id, r.id);
+  assert.equal((await register('reader@example.org')).role, 'reader');
+  const reader = cookie;
+  await api('/admin/users', undefined, 'GET', 403);
+  const img = await sharp({ create: { width: 3, height: 4, channels: 3, background: 'red' } })
+    .png()
+    .toBuffer();
+  const media = await api('/media', img);
+  const parent = await api('/comments', { resource_id: r.id, body: '**hello**', media: [media.id] });
+  await api('/reactions', { comment_id: parent.id, liked: true });
+  assert.equal((await api('/reactions', { comment_id: parent.id, liked: true })).likes, 1);
+  cookie = owner;
+  await api('/comments/' + parent.id, { body: 'edit' }, 'PATCH', 403);
+  await api('/comments', { resource_id: r.id, parent_id: parent.id, body: 'reply' });
+  await api('/admin/comments', { ids: [parent.id], action: 'delete' });
+  await api('/admin/settings', { moderation: true });
+  cookie = reader;
+  const pending = await api('/comments', { resource_id: r.id, body: '待审' });
+  assert.equal(pending.status, 'pending');
+  const inbox = await api('/notifications');
+  assert.ok(inbox.some((item) => item.subject.includes('回复')));
+  await api('/notifications', { id: inbox[0].id });
+  assert.ok((await api('/notifications'))[0].read_at);
+  cookie = '';
+  assert.ok(!(await api('/comments?resource=' + r.id)).items.some((item) => item.id === pending.id));
+  cookie = owner;
+  await api('/admin/comments', { ids: [pending.id], action: 'publish' });
+  assert.equal(Number((await api('/stats?path=/b'))[0].comments), 2);
+  await api('/admin/comments', { ids: [pending.id], action: 'hide' });
+  await api('/auth/logout', {});
+  assert.equal(await api('/me'), null);
+  assert.equal((await api('/comments?resource=' + r.id)).items[0].status, 'removed');
+  assert.equal((await api('/comments?resource=' + r.id + '&parent=' + parent.id)).items[0].body, 'reply');
+  await api('/media/' + media.id, undefined, 'GET', 404);
+  assert.equal(Number((await api('/stats?path=/a'))[0].comments), 1);
+  const email = 'reader@example.org';
+  await db.query('DELETE FROM rate_limits');
+  await api('/auth/code', { email, purpose: 'reset' });
+  const code = mail.at(-1).body.match(/\d{8}/)[0];
+  const password = randomUUID();
+  await api('/auth/reset', { email, code, password });
+  await api('/auth/login', { email, password });
+  const setup = await api('/me/setup', { password });
+  const factor = new TOTP({ secret: setup.secret }).generate();
+  const { recovery } = await api('/me/enable', { password, factor });
+  assert.equal(recovery.length, 8);
+  await api('/auth/logout', {});
+  await api('/auth/login', { email, password, factor: recovery[0] });
+  assert.equal((await api('/me/details')).mfa, true);
+  await api('/me/disable', { password, factor: recovery[1] });
+  await api('/me/delete', { password });
+  assert.equal(await api('/me'), null);
+});

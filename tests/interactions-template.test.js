@@ -36,7 +36,7 @@ test('the composed post layout enables the interaction assets and escapes articl
   assert.match(html, /data-view-count/);
   assert.match(html, /data-like-count/);
   assert.match(html, /data-comments/);
-  assert.match(html, /href="\/assets\/vendor\/waline\/waline.css\?v=3.16.2"/);
+  assert.ok(html.includes('https://comments.example.com/discussion.css'));
   assert.match(html, /<p id="original-post">原有文章<\/p>/);
   assert.doesNotMatch(html, /\{%|\{\{/);
 });

@@ -1,0 +1,212 @@
+import { chromium, firefox, webkit } from 'playwright';
+import { PGlite } from '@electric-sql/pglite';
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:https';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import sharp from 'sharp';
+import { migrate } from '../database/migrate.js';
+import { handler } from '../src/server.js';
+import { local } from '../local.js';
+import templates from '../../../tools/render-interactions.cjs';
+// Use a disposable loopback certificate so every engine exercises Secure cookies.
+const bundled = 'C:/Program Files/Git/usr/bin/openssl.exe';
+const pem = execFileSync(
+  existsSync(bundled) ? bundled : 'openssl',
+  [
+    'req',
+    '-x509',
+    '-newkey',
+    'rsa:2048',
+    '-nodes',
+    '-days',
+    '1',
+    '-subj',
+    '/CN=127.0.0.1',
+    '-addext',
+    'subjectAltName=IP:127.0.0.1',
+    '-keyout',
+    '-',
+    '-out',
+    '-',
+  ],
+  { stdio: ['ignore', 'pipe', 'pipe'] },
+);
+const tls = { key: pem, cert: pem };
+const db = new PGlite(),
+  mail = [],
+  files = new Map();
+await migrate(db);
+await db.exec('set search_path=robin,public');
+process.env.OWNER_BOOTSTRAP = 'true';
+process.env.AUTH_SECRET = randomUUID();
+const pool = { connect: async () => ({ query: db.query.bind(db), release() {} }) };
+const store = { put: (key, data) => files.set(key, data), get: (key) => files.get(key) };
+let serve,
+  queue = Promise.resolve(),
+  html;
+const app = local((req, res) => (queue = queue.then(() => serve(req, res))));
+const server = createServer(tls, (req, res) => app.emit('request', req, res));
+const blog = createServer(tls, async (req, res) => {
+  const asset = new URL(req.url, 'http://localhost').pathname;
+  if (/^\/assets\/css\/(site|interactions)\.css$/.test(asset)) {
+    res.setHeader('Content-Type', 'text/css');
+    return res.end(await readFile(new URL('../../..' + asset, import.meta.url)));
+  }
+  if (req.url.startsWith('/assets/js/interactions.js')) {
+    res.setHeader('Content-Type', 'text/javascript');
+    return res.end(await readFile(new URL('../../../assets/js/interactions.js', import.meta.url)));
+  }
+  if (req.url.startsWith('/posts/')) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.end(html);
+  }
+  res.writeHead(404);
+  res.end();
+});
+async function listen(server) {
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  return 'https://127.0.0.1:' + server.address().port;
+}
+const base = await listen(server),
+  origin = await listen(blog);
+serve = handler({ pool, outside: db, store, send: (job) => mail.push(job), origin, base });
+html = await templates.renderPost({ serverURL: base });
+const channel = process.argv[2] || 'chrome';
+let browser;
+try {
+  browser = await (channel === 'webkit' ? webkit : channel === 'firefox' ? firefox : chromium).launch(
+    ['chrome', 'msedge'].includes(channel) ? { channel } : {},
+  );
+  for (const width of [1440, 390, 820, 1180]) {
+    const touch = width !== 1440;
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      viewport: { width, height: width === 820 ? 1180 : 820 },
+      hasTouch: touch,
+      isMobile: touch && channel !== 'firefox',
+      colorScheme: width === 390 || width === 1180 ? 'dark' : 'light',
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(6500);
+    page.on('pageerror', (e) => console.warn(e.message));
+    const email = 'owner' + width + '@example.org';
+    process.env.OWNER_EMAIL = email;
+    await db.query("UPDATE users SET role='reader' WHERE role='owner'");
+    await page.goto(origin + '/posts/example.html');
+    const click = (name) => {
+      const control = page.getByRole('button', { name, exact: true }).first();
+      return touch ? control.tap() : control.click();
+    };
+    try {
+      await click('登录 / 注册');
+      await click('注册');
+      await page.locator('[name=email]').fill(email);
+      await page.locator('[name=name]').fill('Robin');
+      await click('发送邮箱验证码');
+      await page.getByText(/若邮箱符合条件/).waitFor();
+      await page.locator('[name=code]').fill(mail.at(-1).body.match(/\d{8}/)[0]);
+      const password = randomUUID();
+      await page.locator('[name=password]').fill(password);
+      await page.locator('dialog button[type=submit]').click();
+      await page.getByRole('button', { name: '发表评论' }).waitFor();
+      await click('Robin');
+      const picture = {
+        name: 'a.png',
+        mimeType: 'image/png',
+        buffer: await sharp({ create: { width: 12, height: 8, channels: 3, background: 'red' } })
+          .png()
+          .toBuffer(),
+      };
+      await page.locator('dialog input[type=file]').setInputFiles(picture);
+      await click('使用头像');
+      await page.locator('dialog img[alt=头像]:visible').waitFor();
+      await click('保存资料');
+      await page.locator('dialog').waitFor({ state: 'detached' });
+      await click('Robin');
+      await page.locator('dialog img[alt=头像]:visible').waitFor();
+      await click('退出登录');
+      await click('登录 / 注册');
+      await page.locator('[name=email]').fill(email);
+      await page.locator('[name=password]').fill(password);
+      await page.locator('dialog button[type=submit]').click();
+      await page.getByRole('button', { name: '发表评论' }).waitFor();
+      await page.locator('[data-comments] textarea').fill('**欢迎**');
+      await page.locator('[data-comments] input[type=file]').first().setInputFiles(picture);
+      await click('预览');
+      await page.getByText('移除', { exact: true }).waitFor();
+      if (touch) await click('发表评论');
+      else await page.locator('[data-comments] textarea').press('Control+Enter');
+      await page.getByRole('button', { name: '查看全部评论' }).waitFor();
+      await click('回复');
+      await page.getByText('回复 Robin', { exact: true }).waitFor();
+      await page.locator('[data-comments] textarea').fill('回复测试');
+      await click('发表评论');
+      await page.getByText('回复测试', { exact: true }).waitFor();
+      await click('查看图片 1');
+      await page.keyboard.press('Escape');
+      assert.ok((await page.locator('dialog[open]').count()) === 0);
+      await page.goto(base + '/admin/');
+      await page.getByText('近 14 天阅读与评论').waitFor();
+      for (const area of [
+        'comments',
+        'users',
+        'resources',
+        'media',
+        'jobs',
+        'login',
+        'mail',
+        'settings',
+        'logs',
+        'export',
+      ]) {
+        if (width < 1024) await click('菜单');
+        await page.locator('#nav a[href="#' + area + '"]').click();
+        await page.waitForFunction(
+          (area) =>
+            document.querySelector('[aria-current]')?.hash === '#' + area &&
+            document.querySelector('#content').children.length > 0,
+          area,
+        );
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          area + ' overflow',
+        );
+        if (area === 'comments') {
+          await click('隐藏');
+          await click('确认');
+          await page.getByText('操作已保存').waitFor();
+          await click('通过');
+          await click('确认');
+          await page.locator('dialog').waitFor({ state: 'detached' });
+        }
+        if (area === 'settings') {
+          await click('保存');
+          await page.getByText('设置已保存').waitFor();
+        }
+        if (area === 'export') {
+          const download = page.waitForEvent('download');
+          await click('导出评论 JSON');
+          assert.equal((await download).suggestedFilename(), 'comments.json');
+        }
+      }
+      await page.route(base + '/**', (route) => route.abort());
+      await page.goto(origin + '/posts/example.html');
+      await page.locator('[data-service-retry]:visible').waitFor();
+      assert.ok(await page.locator('[data-share]').isVisible());
+      assert.ok(await page.locator('.post-header h1').isVisible());
+      console.log(channel, width, 'passed');
+    } catch (e) {
+      console.error((await page.locator('body').innerText()).slice(-500));
+      throw e;
+    }
+    await context.close();
+  }
+} finally {
+  await browser?.close();
+  server.close();
+  blog.close();
+  await db.close();
+}

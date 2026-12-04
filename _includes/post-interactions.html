@@ -1,6 +1,6 @@
-<section class="post-interactions" data-post-interactions data-url="{{ page.url | absolute_url | escape }}" data-title="{{ page.title | escape }}" data-server-url="{{ site.waline.server_url | default: '' | escape }}" data-client-module="{{ '/assets/vendor/waline/waline.js' | relative_url }}?v=3.16.2-avatar1" aria-label="文章互动">
+<section class="post-interactions" data-post-interactions data-url="{{ page.url | absolute_url | escape }}" data-title="{{ page.title | escape }}" data-server-url="{{ site.interactions.server_url | default: '' | escape }}" aria-label="文章互动">
   <div class="article-actions">
-    {% if site.waline.server_url and site.waline.server_url != '' %}
+    {% if site.interactions.server_url and site.interactions.server_url != '' %}
     <button class="article-action" type="button" data-like aria-pressed="false" disabled>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>
       <span data-like-label>点赞</span><span data-like-count>—</span>
@@ -10,7 +10,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg>
       <span data-share-label>分享文章</span>
     </button>
-    {% if site.waline.server_url and site.waline.server_url != '' %}<a class="article-action" href="#comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5A8.5 8.5 0 0 1 10.5 3h2a8.5 8.5 0 0 1 8.5 8.5Z"/></svg>写评论</a>{% endif %}
+    {% if site.interactions.server_url and site.interactions.server_url != '' %}<a class="article-action" href="#comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5A8.5 8.5 0 0 1 10.5 3h2a8.5 8.5 0 0 1 8.5 8.5Z"/></svg>写评论</a>{% endif %}
   </div>
   <div id="article-share-options" data-share-options hidden>
     <p>电脑端无法直接分享到微信，请复制链接后粘贴到微信。</p>
@@ -19,22 +19,12 @@
   </div>
   <p class="interaction-status" data-share-status role="status" aria-live="polite"></p>
   <input class="share-link" data-share-link aria-label="文章分享链接" readonly hidden>
-  {% if site.waline.server_url and site.waline.server_url != '' %}
+  {% if site.interactions.server_url and site.interactions.server_url != '' %}
   <section id="comments" class="article-comments" aria-labelledby="comments-heading">
     <h2 id="comments-heading">一起聊聊</h2>
     <p class="comments-intro">欢迎分享你的想法。注册或登录后即可评论，邮箱不会公开。</p>
     <div class="service-message"><p class="interaction-status" data-service-status role="status"></p><button class="article-action" data-service-retry type="button" hidden>重新连接</button></div>
     <div data-comments></div>
-    <dialog class="avatar-dialog" data-avatar-dialog aria-labelledby="avatar-heading">
-      <h3 id="avatar-heading">更换头像</h3>
-      <img data-avatar-preview width="96" height="96" alt="新头像预览" hidden>
-      <label>选择图片 <input type="file" accept="image/jpeg,image/png,image/webp" data-avatar-file></label>
-      <p>支持 JPG、PNG、WebP，最大 10 MB。图片将从中心裁切。</p>
-      <p data-avatar-status role="status"></p>
-      <button type="button" class="article-action" data-avatar-cancel>取消</button>
-      <button type="button" class="article-action" data-avatar-save disabled>保存</button>
-    </dialog>
-    <p class="interaction-status" data-avatar-result role="status"></p>
     <noscript><p class="comments-intro">启用 JavaScript 后即可查看评论和参与讨论。</p></noscript>
   </section>
   {% endif %}

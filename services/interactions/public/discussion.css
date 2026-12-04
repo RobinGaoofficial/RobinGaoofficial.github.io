@@ -1,0 +1,72 @@
+[data-comments].rb {
+  background: transparent;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0;
+}
+.rb textarea {
+  width: 100%;
+  resize: vertical;
+  scroll-margin: 6rem;
+}
+.rb form {
+  margin-block: 1rem;
+}
+.rb nav button[type='submit'] {
+  margin-left: auto;
+}
+.rb select {
+  justify-self: start;
+}
+.rb-avatar {
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 0.6rem;
+}
+.rb-children {
+  margin-left: 1.4rem;
+  border-left: 2px solid var(--edge);
+  padding-left: 1rem;
+}
+.rb-children:empty {
+  display: none;
+}
+.rb-children .rb-children .rb-children {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-frame {
+  max-height: 70dvh;
+  overflow: auto;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.rb-frame img {
+  max-width: none;
+  height: auto;
+}
+.rb :target {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  scroll-margin: 5rem;
+}
+.rb table {
+  display: block;
+  overflow: auto;
+}
+.rb [hidden] {
+  display: none !important;
+}
+dialog.rb:has(.rb-frame) {
+  width: min(96vw, 1100px);
+}
+@media (max-width: 767px) {
+  .rb-children {
+    margin-left: 0.2rem;
+    padding-left: 0.6rem;
+  }
+  .rb nav button[type='submit'] {
+    width: 100%;
+  }
+}

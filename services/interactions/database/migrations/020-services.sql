@@ -1,0 +1,13 @@
+CREATE TABLE settings(key text PRIMARY KEY,value jsonb NOT NULL);
+CREATE TABLE rate_limits(key text PRIMARY KEY,hits integer NOT NULL,expires_at timestamptz NOT NULL);
+CREATE INDEX limits_expiry ON rate_limits(expires_at);
+CREATE TABLE media(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES users,created_at timestamptz NOT NULL DEFAULT now(),bytes integer NOT NULL CHECK(bytes>0),kind text NOT NULL CHECK(kind IN ('avatar','image')),object_key text UNIQUE NOT NULL);
+ALTER TABLE users ADD FOREIGN KEY(avatar_id) REFERENCES media;
+CREATE INDEX media_age ON media(created_at);
+CREATE INDEX media_owner ON media(user_id);
+CREATE TABLE object_deletions(object_key text PRIMARY KEY);
+CREATE TABLE notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES users,subject text NOT NULL,body text NOT NULL,read_at timestamptz,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX inbox ON notifications(user_id,created_at DESC);
+CREATE TABLE notification_jobs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid REFERENCES users,email text NOT NULL,subject text NOT NULL,body text NOT NULL,attempts integer NOT NULL DEFAULT 0,status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sent','failed')),next_at timestamptz NOT NULL DEFAULT now(),created_at timestamptz NOT NULL DEFAULT now(),lease uuid,expires_at timestamptz);
+CREATE INDEX outbox ON notification_jobs(next_at) WHERE status='pending';
+ALTER TABLE object_deletions ADD COLUMN due_at timestamptz NOT NULL DEFAULT now();

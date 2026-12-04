@@ -1,51 +1,36 @@
-# 文章互动
+# Robin Blog 互动服务
 
-文章模板统一提供分享按钮；配置 Waline 服务后自动启用阅读量、点赞和评论。已有文章和永久链接不需要迁移。
+博客通过 HTTPS 调用独立的 Node.js 24 服务。文章页加载评论和账号组件，首页及归档批量读取统计。管理入口为评论域名下的 /admin/，接口清单在 /openapi.json。
 
-## 当前约定
+逐项配置请看 [Neon、SMTP、Cloudflare R2 与 Vercel 配置单](interaction-setup.md)。
 
-- 分享优先调用系统分享，不支持时复制 `https://gaobinbin.dev` 的文章链接；取消分享不会复制。浏览器拒绝剪贴板时显示可手动复制的链接。
-- 阅读量来自服务端，从启用之日累计；同一标签页会话内每篇文章计数一次，不表示独立读者数。
-- 点赞免登录，可取消，成功后才更新浏览器记录；浏览器记录提供基础防重复，不保证跨设备防刷。
-- 评论强制注册登录，提交后立即显示。服务端同样强制登录；同一 IP 评论间隔 60 秒。邮箱、IP 和设备信息不公开展示。
-- 使用文章路径作为身份，去除域名、查询和片段，兼容中文 URL 编码。未来不要随意改文章路径，否则要迁移计数和评论。
-- 后端未配置时只显示分享；连接失败时显示重试入口，阅读正文和分享仍可使用。
+## 隔离开发
 
-## 当前部署与灾难重建参考
+在仓库根目录和 services/interactions 分别执行 pnpm install --frozen-lockfile。两处分别执行 npm test。服务目录另执行 pnpm build 和 node tests/browser.mjs chrome，可将浏览器参数换成 msedge、firefox 或 webkit。后两者需要安装对应 Playwright 浏览器。Docker 可用时执行 node tests/postgres.mjs，在一次性 PostgreSQL 17 容器验证并发和备份恢复。
 
-现有服务已启用，日常维护不要重复执行下列新建项目、建表或首个账号注册步骤。只有在确认恢复到新的空环境时才使用这些重建步骤。普通用户评论和回复已由站主验证；SMTP 验证邮件与找回密码仍需独立实测，首个管理员登录成功不能作为发信成功证据。
+自动化测试使用内存 PostgreSQL、测试邮箱收件箱和内存对象存储。浏览器用例通过本机回环地址访问两个端口，使用真实前端和 HTTP 接口。实际预览请使用独立 Neon 分支、私有测试桶、测试邮箱及同站 HTTPS 子域名。根据 .env.example 在运行环境中配置变量。用 pnpm migrate 初始化，再用 pnpm start 启动本地服务。迁移按版本和校验和执行，已应用的文件通过新增迁移修订。
 
-当前服务项目为 `robin-blog-comments`（Vercel Hobby），正式地址为 `https://robin-blog-comments.vercel.app`。专用数据库 `robin-blog-comments-db` 使用 Neon Free，位于 iad1；连接变量只提供给 Production。Neon Auth 和 Realtime 未启用，账号由 Waline 管理。博主账号已核实为管理员，博客已配置此服务地址。后台的 LeanCloud 停服公告针对使用 LeanCloud 存储的站点，本项目使用 Neon，无需因此迁移。
+## 发布顺序
 
-1. 登录 Vercel，导入**现有** `RobinGaoofficial/RobinGaoofficial.github.io` 仓库，新建评论服务项目，Root Directory 选 `services/waline`，Node.js 24，Framework Preset 选 Other。博客页面继续由 GitHub Pages 发布。只选 Hobby，不升级收费套餐。
-2. Vercel Storage 创建 Neon Free 数据库并连接评论项目。在新的空数据库运行 `services/waline/waline.pgsql`，不要对已有数据库重复执行建表脚本。数据库密码仅留在服务端环境变量。
-3. 按 `.env.example` 设置 `SERVER_URL` 和 `SECURE_DOMAINS`，后者同时包含博客域名及真实服务域名；可先使用 Vercel 分配的域名，之后再绑定 `comments.gaobinbin.dev`。不要让预览页面写入生产数据库。
-4. 设置 SMTP 邮箱、授权码、发件名称及接收通知的博主邮箱。`SERVER_URL` 必须是真实 HTTPS 服务地址，找回密码邮件依赖该配置。不要把凭据填进 `_config.yml` 或 Git。
-5. 重新部署，立即由博主在 `<服务地址>/ui/register` 完成第一个账号注册，该账号成为管理员。公开前核对管理员身份；不要先让其他访客注册。
-6. 验证注册邮件、登录、找回密码、发表评论和回复、管理员管理；检查未登录的直接评论 API 请求被拒绝，点赞及阅读计数无需登录且重启后仍存在。
-7. 验证通过后填写 `_config.yml` 的 `waline.server_url`，提交发布到现有 Pages，并在 `gaobinbin.dev` 复验。后台或邮件未就绪时保留空地址，避免公开无效的登录入口。
+1. 记录原 Pages 提交、Vercel 部署和项目配置。用 PostgreSQL 工具做受控备份，在独立数据库恢复验证，同时备份私有桶和加密配置。旧业务表保留。
+2. 在 Vercel 预览项目设置根目录 services/interactions，Node 24，构建命令 pnpm build，静态目录 public。DATABASE_URL 使用 Neon 池化连接，迁移优先使用直连 MIGRATION_DATABASE_URL。使用 TLS。先在预览库执行迁移。
+3. BLOG_ORIGIN 和 SERVICE_ORIGIN 填完整来源，省略末尾斜杠。AUTH_SECRET 使用长期保存的高熵随机值，至少 32 字节，用于验证码校验和双重验证密钥加密。CRON_SECRET 单独生成。OWNER_EMAIL 在开放注册前设定，初始化时临时设置 OWNER_BOOTSTRAP=true，由该邮箱完成验证码注册取得唯一博主角色，完成后关闭该开关并重新部署。在个人中心启用双重验证并保存恢复码。
+4. 配置 SMTP 和私有 R2。验证注册、找回密码、回复提醒、头像、上传及清理。邮件先入库，提交后尝试投递，后续写请求和每日维护处理到期任务。低流量时可由受控调度器更频繁调用 GET /api/v1/maintenance，使用 CRON_SECRET 的 Bearer 认证。验证码有效期十分钟。
+5. GitHub 与 QQ 分别使用自有应用，回调为 SERVICE_ORIGIN/api/v1/auth/oauth/github/callback 或 /qq/callback（同一路径前缀）。先在预览环境设置对应 VERIFIED 和后台开关，使用已验证邮箱账号绑定并实测登录、解绑及双重验证。通过后在生产开启。首次使用第三方登录需先绑定。
+6. 验收通过后在正式库初始化 robin，使用生产变量部署服务并切换评论域名。核实 /api/v1/config、/admin/、静态模块跨域加载和邮件后发布 Pages。检查首页、归档、文章、分享、登录及管理操作。更换文章路径前，先在后台为原文章修改路径，系统保留旧别名。
+7. 回退时恢复两个部署及各自的项目根目录和环境配置。保留 robin 与 R2 数据。需要恢复数据库时先在独立分支恢复和核对，再切换连接。生产切换、Neon 恢复和 Vercel 回退均需单独实测。
 
-服务端源码固定登录和即时显示规则，客户端资源固定为 Waline 3.16.2 并由博客自身域名提供。后端固定为 `@waline/vercel` 1.43.7。服务端不在 Jekyll 输出中。
+## 2026-12-04 本地验收记录
 
-## 验证与维护
+| 项目 | 结果 |
+|---|---|
+| 仓库 npm test | 52 项通过，包含新服务测试 |
+| 服务 npm test、构建检查 | 单独运行 13 项通过，构建检查通过 |
+| PostgreSQL 17 | 24 个并发调用验证阅读去重、点赞与取消、独立评论写入。pg_dump 后在新库 pg_restore，核对评论与统计通过 |
+| Windows Chrome、Edge、Playwright Firefox、WebKit | 每个引擎分别测试 1440、390、820、1180 像素，共 16 组通过 |
+| 浏览器覆盖 | 本地 HTTPS 注册、重新登录、头像裁剪、图片评论、预览、回复、大图、后台导航、审核、设置保存、导出，以及服务断线时正文与分享入口可见 |
+| 服务覆盖 | 验证码、密码重置、双重验证和恢复码、注销、权限、通知已读、邮件重试、媒体清理、评论层级、路径别名和迁移重复运行 |
 
-服务端通过 `packageManager` 固定 pnpm 11.25.0，避免 Vercel 自动选择 pnpm 9 后无法读取工作区配置。`pnpm-workspace.yaml` 明确跳过未使用的 SQLite 构建和 core-js 安装提示脚本；Neon 使用 PostgreSQL。
+浏览器测试需要 OpenSSL 和对应浏览器。390 与 1180 使用深色偏好，820 与 1440 使用浅色偏好。窄屏及平板用模拟触摸，移动端软键盘、拍照、手势、横竖屏切换仍待 Android、iPhone、iPad 实机确认。macOS Safari 与 Chrome 也待实机确认。
 
-依赖采用 `nodeLinker: hoisted`，确保 Waline 的 Vercel `includeFiles` 能收录动态加载的 MathJax 字体。首次从隔离布局切换时，重新部署需取消 Use existing Build Cache，避免旧依赖目录冲突。
-
-Vercel 内置 Query 编辑器仅接受单条 SQL。首次初始化空库时，可将 `waline.pgsql` 的建表语句放在 `DO $waline$ BEGIN ... END $waline$;` 中一次执行。执行前查询 `information_schema.tables` 确认空库，完成后恢复 Read-only 并核对 `wl_comment`、`wl_counter`、`wl_users`；不要对已有表重复初始化。
-
-```powershell
-pnpm install --frozen-lockfile
-npm run vendor:waline
-npm test
-node tools/preview-interactions.cjs
-```
-
-预览地址：`http://127.0.0.1:4174/posts/interaction-preview.html`。它明确使用临时测试计数，仅用于界面验证，不能证明线上数据库或注册邮件可用；附加 `?disabled` 检查未配置后端，`?offline` 检查断网提示。
-
-更换 Waline 客户端版本时同步 package、锁文件、模板资源版本和 vendor 资源，再运行测试。备份数据库请使用 Neon 的导出方式保存到安全位置，不要提交读者邮箱或评论后台导出到公开仓库。
-
-同步脚本还会应用 `tools/patch-waline.cjs`：规范化 QQ 资料空值、将回复 ID 转为字符串，并仅向评论作者显示编辑按钮。服务端 `comment-policy.cjs` 同样禁止管理员改写他人评论正文。升级时必须逐项复核补丁；详情见 [开发维护文档](DEVELOPMENT.md)。
-
-官方参考：[Vercel＋Neon 部署](https://waline.js.org/guide/deploy/vercel.html)、[服务端环境变量](https://waline.js.org/reference/server/env.html)。
+邮件和对象存储在测试中使用隔离替身。后续需要验证真实 SMTP、R2、Neon、GitHub 与 QQ 应用、Vercel 路由和定时任务、正式站逐页访问与部署回退。邮件首轮投递在请求返回前执行，失败后通过持久队列重试。

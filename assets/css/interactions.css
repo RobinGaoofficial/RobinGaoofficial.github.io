@@ -17,29 +17,7 @@
 .comments-intro{margin:0 0 20px;color:var(--muted);font-size:13px}
 .service-message{margin-bottom:16px}
 .service-message .article-action{margin-top:10px}
-.post-interactions [data-waline]{--waline-font-size:14px;--waline-white:var(--surface);--waline-light-grey:var(--muted);--waline-dark-grey:var(--muted);--waline-theme-color:var(--blue);--waline-active-color:var(--hover);--waline-color:var(--ink);--waline-bg-color:var(--surface);--waline-bg-color-light:var(--paper);--waline-bg-color-hover:var(--soft);--waline-border-color:var(--line);--waline-disable-bg-color:var(--paper);--waline-disable-color:var(--muted);--waline-bq-color:var(--paper);--waline-info-bg-color:var(--soft);--waline-info-color:var(--muted);--waline-box-shadow:none;--waline-border:1px solid var(--line);--waline-border-radius:10px;--waline-avatar-size:36px;--waline-m-avatar-size:28px}
-.post-interactions .wl-editor{font-family:inherit;line-height:1.8;min-height:110px}
-.post-interactions .wl-btn{min-height:40px;border-radius:7px;font-family:inherit}
-.post-interactions .wl-btn.primary{background:var(--button);border-color:var(--button);color:#fff}
-.post-interactions .wl-card .wl-content{line-height:1.8;overflow-wrap:anywhere}
-.post-interactions .wl-card .wl-content pre{max-width:100%;overflow:auto}
-.post-interactions .wl-header label{color:var(--muted)}
-.post-interactions .wl-power{font-size:11px}
 .post-views{white-space:nowrap}
-@media(max-width:700px){.post-interactions{margin-top:28px;padding-top:22px}.article-actions{gap:8px}.article-action{padding:8px 12px}.article-comments{margin-top:28px}.post-interactions .wl-editor{font-size:16px}.post-interactions .wl-panel{margin-top:12px}}
+@media(max-width:700px){.post-interactions{margin-top:28px;padding-top:22px}.article-actions{gap:8px}.article-action{padding:8px 12px}.article-comments{margin-top:28px}}
 @media(max-width:480px){.article-actions{display:grid;grid-template-columns:1fr 1fr}.article-actions>a{grid-column:1/-1}.article-action{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.article-action{transition:none}}
-
-.avatar-dialog {
-  box-sizing: border-box;
-  width: min(24rem, 92vw);
-  padding: 1.5rem;
-  border: 1px solid currentColor;
-  border-radius: 12px;
-  color: CanvasText;
-  background: Canvas;
-}
-.avatar-dialog::backdrop { background: rgb(0 0 0 / 45%); }
-.avatar-dialog img:not([hidden]) { display: block; margin: 1rem auto; border-radius: 50%; }
-.avatar-dialog input { display: block; max-width: 100%; margin-top: .5rem; }
-.blog-avatar-change { font: inherit; color: inherit; background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
