@@ -2,6 +2,44 @@ import { el, button, dialog } from './ui.js';
 import { account } from './account.js';
 import { client } from './client.js';
 const memory = new Map();
+// Keep the original when it fits. The server still validates and strips metadata.
+async function prepareImage(file, limit) {
+  if (file.size <= limit) return file;
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw Error('请选择 JPEG、PNG 或 WebP 图片');
+  const image = await createImageBitmap(file).catch(() => {
+    throw Error('无法读取图片，请尝试缩小尺寸或转换格式');
+  });
+  const canvas = document.createElement('canvas');
+  try {
+    const longest = Math.max(image.width, image.height);
+    for (let edge = Math.min(longest, 1600); ; edge = Math.max(160, Math.floor(edge * 0.75))) {
+      canvas.width = Math.max(1, Math.round((image.width * edge) / longest));
+      canvas.height = Math.max(1, Math.round((image.height * edge) / longest));
+      const pen = canvas.getContext('2d');
+      pen.imageSmoothingQuality = 'high';
+      pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.9, 0.76, 0.6]) {
+        let blob = await new Promise((done) => canvas.toBlob(done, 'image/webp', quality));
+        // Browsers without a WebP encoder return PNG. Preserve transparency if it fits.
+        if (blob?.size && blob.size <= limit) return blob;
+        if (blob?.type === 'image/png') {
+          pen.save();
+          pen.globalCompositeOperation = 'destination-over';
+          pen.fillStyle = '#fff';
+          pen.fillRect(0, 0, canvas.width, canvas.height);
+          pen.restore();
+          blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+          if (blob?.size && blob.size <= limit) return blob;
+        }
+      }
+      if (edge <= 160) break;
+    }
+    throw Error('自动压缩后仍超过上传限制，请裁剪图片后重试');
+  } finally {
+    image.close();
+    canvas.width = canvas.height = 0;
+  }
+}
 function storage(name, key, value) {
   try {
     if (value === undefined) return window[name].getItem(key);
@@ -55,7 +93,7 @@ function gallery(urls, index) {
   );
   show(0);
 }
-export async function mount(root) {
+export async function mount(root, previous) {
   const base = root.dataset.serverUrl.replace(/\/$/, '');
   const api = client(base),
     path = new URL(root.dataset.url).pathname;
@@ -66,7 +104,8 @@ export async function mount(root) {
     api('/me'),
     api('/resources', { path, title: root.dataset.title, visit }),
   ]);
-  const refresh = () => mount(root);
+  const pages = new Map();
+  const refresh = () => mount(root, { sort: sort.value, pages });
   const profile = () => account({ api, base, config, user, refresh });
   const host = root.querySelector('[data-comments]'),
     like = root.querySelector('[data-like]');
@@ -142,7 +181,8 @@ export async function mount(root) {
       images = el('div', { className: 'tools' }),
       ids = [...(edit?.media || [])];
     const tools = el('nav'),
-      form = el('form', {}, input, images, tools, preview);
+      progress = el('small', { role: 'status', hidden: true }),
+      form = el('form', {}, input, images, progress, tools, preview);
     editor.replaceChildren(form);
     if (parent || edit) {
       form.prepend(el('strong', {}, edit ? '编辑评论' : '回复 ' + parent.name));
@@ -182,19 +222,26 @@ export async function mount(root) {
     thumbs();
     async function upload(files) {
       if (!user) return profile();
-      if (uploading) return;
+      if (uploading || submit.disabled) return;
       uploading = true;
+      submit.disabled = true;
+      alert.textContent = '';
+      progress.hidden = false;
       try {
         for (const file of files) {
           if (ids.length >= 4) throw Error('最多添加四张图片');
-          if (file.size > config.maxBytes) throw Error('图片过大');
-          ids.push((await api('/media', file)).id);
+          progress.textContent = '正在处理图片…';
+          const image = await prepareImage(file, config.maxBytes);
+          progress.textContent = image === file ? '正在上传…' : '已自动压缩，正在上传…';
+          ids.push((await api('/media', image)).id);
           thumbs();
         }
       } catch (e) {
         alert.textContent = e.message;
       } finally {
         uploading = false;
+        submit.disabled = false;
+        progress.hidden = true;
       }
     }
     const emoji = el('div', { hidden: true });
@@ -274,7 +321,12 @@ export async function mount(root) {
       try {
         const result = await api(
           edit ? '/comments/' + edit.id : '/comments',
-          { resource_id: resource.id, parent_id: parent?.id, body: input.value, media: ids },
+          {
+            resource_id: resource.id,
+            parent_id: parent?.id,
+            body: input.value,
+            media: ids,
+          },
           edit ? 'PATCH' : 'POST',
         );
         storage('localStorage', key, '');
@@ -296,6 +348,7 @@ export async function mount(root) {
     ...['最新', '最早', '热门'].map((title, i) => el('option', { value: ['new', 'old', 'hot'][i] }, title)),
   );
   host.append(sort, list);
+  if (previous) sort.value = previous.sort;
   function card(row) {
     const children = el('div', { className: 'rb-children' }),
       actions = el('nav');
@@ -333,16 +386,21 @@ export async function mount(root) {
       body.innerHTML = row.html;
       item.append(header, body);
       const urls = row.media.map(media);
+      const photos = el('div', { className: 'rb-gallery' });
       urls.forEach((url, i) => {
         const open = button('', () => gallery(urls, i));
-        open.append(el('img', { src: url, width: 110, loading: 'lazy', alt: '查看图片 ' + (i + 1) }));
-        item.append(open);
+        open.append(el('img', { src: url, loading: 'lazy', alt: '查看图片 ' + (i + 1) }));
+        photos.append(open);
       });
+      if (urls.length) item.append(photos);
       if (row.status === 'published') {
         let liked = row.liked;
         const reaction = button((liked ? '♥ ' : '♡ ') + row.likes, async () => {
           if (!user) return profile();
-          const result = await api('/reactions', { comment_id: row.id, liked: !liked });
+          const result = await api('/reactions', {
+            comment_id: row.id,
+            liked: !liked,
+          });
           liked = result.liked;
           reaction.textContent = (liked ? '♥ ' : '♡ ') + result.likes;
         });
@@ -366,49 +424,85 @@ export async function mount(root) {
         );
       }
     }
-    if (row.replies)
-      actions.append(
-        button('展开 / 收起回复', () =>
-          children.childElementCount ? children.replaceChildren() : load(children, row.id),
-        ),
-      );
+    if (row.replies) {
+      const toggle = button('展开 / 收起回复', async () => {
+        if (children.childElementCount) {
+          pages.delete(row.id);
+          children.querySelectorAll('section[id]').forEach((node) => pages.delete(node.id.slice(8)));
+          children.replaceChildren();
+        } else await load(children, row.id);
+      });
+      actions.append(toggle);
+    }
     item.append(actions, children);
     return item;
   }
-  async function load(container, parent = '', offset = 0) {
-    const result = await api(
-      '/comments?' + new URLSearchParams({ resource: resource.id, parent, offset, sort: sort.value }),
-    );
-    if (!offset) container.replaceChildren();
-    container.append(...result.items.map(card));
-    if (result.more) {
-      const more = button('加载更多', async () => {
-        await load(container, parent, offset + 10);
-        more.remove();
-      });
-      container.append(more);
-    }
-  }
-  sort.onchange = () => load(list).catch((e) => (alert.textContent = e.message));
-  const target = location.hash.match(/^#comment-([\da-f-]{36})$/i)?.[1];
-  if (target) {
-    let id = target,
-      child;
-    while (id) {
-      const row = (await api('/comments?resource=' + resource.id + '&target=' + id)).items[0];
-      if (!row) break;
-      const item = card(row);
-      if (child) item.lastChild.append(child);
-      child = item;
-      id = row.parent_id;
-    }
-    if (child) {
-      list.append(
-        button('查看全部评论', () => load(list)),
-        child,
+  const find = (id) => list.querySelector('#comment-' + CSS.escape(id));
+  async function load(container, parent = '', offset = 0, restore) {
+    const saved = restore?.get(parent);
+    let more, last;
+    const expanded = [];
+    // A new comment can push the last visible row onto the following page.
+    const through = saved ? saved.offset + 10 : offset;
+    do {
+      const result = await api(
+        '/comments?' +
+          new URLSearchParams({
+            resource: resource.id,
+            parent,
+            offset,
+            sort: sort.value,
+          }),
       );
-      document.getElementById('comment-' + target)?.scrollIntoView();
-    } else await load(list);
-  } else await load(list);
+      if (!offset) container.replaceChildren();
+      for (const row of result.items) {
+        const existing = find(row.id);
+        const item = existing || card(row);
+        container.append(item);
+        if (!existing && row.replies && restore?.has(row.id)) expanded.push([item.lastChild, row.id]);
+        last = row.id;
+      }
+      pages.set(parent, { offset, last });
+      more = result.more;
+      offset += 10;
+    } while (more && saved && (offset <= saved.offset || (offset <= through && !find(saved.last))));
+    if (more) {
+      const next = button('加载更多', async () => {
+        await load(container, parent, offset);
+        next.remove();
+      });
+      container.append(next);
+    }
+    for (const [node, id] of expanded) await load(node, id, 0, restore);
+  }
+  sort.onchange = () => {
+    pages.clear();
+    load(list).catch((e) => (alert.textContent = e.message));
+  };
+  // Reveal a deep link in the full discussion, including siblings outside its path.
+  async function reveal(id) {
+    if (find(id)) return find(id);
+    const row = (await api('/comments?resource=' + resource.id + '&target=' + id)).items[0];
+    if (!row) return null;
+    let container = list;
+    if (row.parent_id) {
+      const parent = await reveal(row.parent_id);
+      if (!parent) return null;
+      container = parent.lastChild;
+      if (!pages.has(row.parent_id)) await load(container, row.parent_id, 0, previous?.pages);
+    }
+    if (!find(id)) container.insertBefore(card(row), container.querySelector(':scope > button'));
+    return find(id);
+  }
+  await load(list, '', 0, previous?.pages);
+  // A previously opened permalink may be outside the restored pages.
+  for (const id of previous?.pages.keys() || []) {
+    if (!id || pages.has(id)) continue;
+    const item = await reveal(id);
+    if (item && !pages.has(id)) await load(item.lastChild, id, 0, previous.pages);
+  }
+  const target = location.hash.match(/^#comment-([\da-f-]{36})$/i)?.[1];
+  if (target) (await reveal(target))?.scrollIntoView();
+  previous = undefined;
   if (new URL(location.href).searchParams.has('finishLogin')) await profile();
 }

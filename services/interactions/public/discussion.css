@@ -24,6 +24,48 @@
   vertical-align: middle;
   margin-right: 0.6rem;
 }
+.rb-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  width: min(100%, 26rem);
+  min-width: 0;
+}
+.rb-gallery:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 32rem);
+}
+.rb .rb-gallery button {
+  display: block;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  cursor: zoom-in;
+}
+.rb .rb-gallery img {
+  display: block;
+  margin: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.rb-gallery:has(> :only-child) {
+  display: block;
+  width: min(100%, 30rem);
+}
+.rb .rb-gallery button:only-child img {
+  width: auto;
+  max-height: min(26rem, 60vh);
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.rb .rb-gallery button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .rb-children {
   margin-left: 1.4rem;
   border-left: 2px solid var(--edge);

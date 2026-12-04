@@ -212,7 +212,6 @@ export async function account({ api, refresh, user, config, base }) {
           try {
             const input = file.files[0];
             if (!input) return;
-            if (input.size > config.maxBytes) throw Error('图片过大');
             avatar = (await crop(input, api)) || avatar;
             if (avatar) {
               img.src = base + '/api/v1/media/' + avatar;

@@ -1,6 +1,6 @@
 import { chromium, firefox, webkit } from 'playwright';
 import { PGlite } from '@electric-sql/pglite';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
@@ -42,8 +42,13 @@ await migrate(db);
 await db.exec('set search_path=robin,public');
 process.env.OWNER_BOOTSTRAP = 'true';
 process.env.AUTH_SECRET = randomUUID();
-const pool = { connect: async () => ({ query: db.query.bind(db), release() {} }) };
-const store = { put: (key, data) => files.set(key, data), get: (key) => files.get(key) };
+const pool = {
+  connect: async () => ({ query: db.query.bind(db), release() {} }),
+};
+const store = {
+  put: (key, data) => files.set(key, data),
+  get: (key) => files.get(key),
+};
 let serve,
   queue = Promise.resolve(),
   html;
@@ -72,7 +77,14 @@ async function listen(server) {
 }
 const base = await listen(server),
   origin = await listen(blog);
-serve = handler({ pool, outside: db, store, send: (job) => mail.push(job), origin, base });
+serve = handler({
+  pool,
+  outside: db,
+  store,
+  send: (job) => mail.push(job),
+  origin,
+  base,
+});
 html = await templates.renderPost({ serverURL: base });
 const channel = process.argv[2] || 'chrome';
 let browser;
@@ -116,11 +128,22 @@ try {
       const picture = {
         name: 'a.png',
         mimeType: 'image/png',
-        buffer: await sharp({ create: { width: 12, height: 8, channels: 3, background: 'red' } })
+        buffer: await sharp({
+          create: { width: 12, height: 8, channels: 3, background: 'red' },
+        })
           .png()
           .toBuffer(),
       };
-      await page.locator('dialog input[type=file]').setInputFiles(picture);
+      const large = {
+        ...picture,
+        buffer: await sharp(randomBytes(1800 * 800 * 3), {
+          raw: { width: 1800, height: 800, channels: 3 },
+        })
+          .png()
+          .toBuffer(),
+      };
+      assert.ok(large.buffer.length > 3 * 1024 * 1024);
+      await page.locator('dialog input[type=file]').setInputFiles(large);
       await click('使用头像');
       await page.locator('dialog img[alt=头像]:visible').waitFor();
       await click('保存资料');
@@ -133,21 +156,38 @@ try {
       await page.locator('[name=password]').fill(password);
       await page.locator('dialog button[type=submit]').click();
       await page.getByRole('button', { name: '发表评论' }).waitFor();
-      await page.locator('[data-comments] textarea').fill('**欢迎**');
-      await page.locator('[data-comments] input[type=file]').first().setInputFiles(picture);
+      await page.getByLabel('评论排序').selectOption('hot');
+      await page.locator('[data-comments] textarea').fill('**欢迎 ' + width + '**');
+      await page.locator('[data-comments] input[type=file]').first().setInputFiles(large);
       await click('预览');
       await page.getByText('移除', { exact: true }).waitFor();
       if (touch) await click('发表评论');
       else await page.locator('[data-comments] textarea').press('Control+Enter');
-      await page.getByRole('button', { name: '查看全部评论' }).waitFor();
+      const single = page.locator('[data-comments] section').filter({ hasText: '欢迎 ' + width }).locator('.rb-gallery img').first();
+      await single.waitFor();
+      await single.evaluate((img) => img.decode());
+      assert.equal(await single.evaluate((img) => img.naturalWidth), 1600);
       await click('回复');
       await page.getByText('回复 Robin', { exact: true }).waitFor();
       await page.locator('[data-comments] textarea').fill('回复测试');
       await click('发表评论');
-      await page.getByText('回复测试', { exact: true }).waitFor();
+      await page.getByText('回复测试', { exact: true }).first().waitFor();
       await click('查看图片 1');
       await page.keyboard.press('Escape');
       assert.ok((await page.locator('dialog[open]').count()) === 0);
+      await page.locator('[data-comments] textarea').fill('多图测试 ' + width);
+      await page.locator('[data-comments] input[type=file]').first().setInputFiles([picture, picture]);
+      await page.getByText('移除', { exact: true }).nth(1).waitFor();
+      await click('发表评论');
+      await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
+      await page.getByText('回复测试', { exact: true }).first().waitFor();
+      assert.equal(await page.getByLabel('评论排序').inputValue(), 'hot');
+      const pair = page.locator('.rb-gallery').first().locator('img');
+      const [a, b] = await Promise.all([pair.first().boundingBox(), pair.nth(1).boundingBox()]);
+      assert.ok(a.y === b.y && b.x > a.x && b.x + b.width <= width);
+      await page.reload();
+      await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
+      assert.ok((await page.locator('[data-comments] section').count()) >= 2);
       await page.goto(base + '/admin/');
       await page.getByText('近 14 天阅读与评论').waitFor();
       for (const area of [
