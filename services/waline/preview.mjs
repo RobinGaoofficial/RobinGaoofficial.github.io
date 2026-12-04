@@ -8,14 +8,14 @@ if (env.VERCEL_ENV !== 'preview' || env.VERCEL_GIT_COMMIT_REF !== 'codex/robin-i
 }
 const source = new URL('../interactions/', import.meta.url);
 if (process.argv[2] === 'prepare') {
-  for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
+  for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'patches/sanitize-html.patch']) {
     await cp(new URL(file, source), file);
   }
 } else if (process.argv[2] === 'build') {
   for (const file of ['src', 'public', 'database', 'build.js']) {
     await cp(new URL(file, source), file, { recursive: true });
   }
-  execFileSync(process.execPath, ['build.js'], { stdio: 'inherit' });
+  execFileSync(process.execPath, ['--no-experimental-require-module', 'build.js'], { stdio: 'inherit' });
   const required = ['DATABASE_URL','BLOG_ORIGIN','SERVICE_ORIGIN','OWNER_EMAIL','AUTH_SECRET',
     'SMTP_HOST','SMTP_PORT','SMTP_FROM','SMTP_USER','SMTP_PASSWORD',
     'R2_ENDPOINT','R2_BUCKET','R2_ACCESS_KEY_ID','R2_SECRET_ACCESS_KEY'];

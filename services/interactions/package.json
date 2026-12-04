@@ -10,7 +10,7 @@
     "test": "node --test",
     "migrate": "node database/migrate.js",
     "start": "node local.js",
-    "build": "node build.js"
+    "build": "node --no-experimental-require-module build.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",

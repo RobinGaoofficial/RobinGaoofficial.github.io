@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  sanitize-html@2.18.2: 16e8458768b43747ec771f24f1b32de319b7ea451743097220bc7efe9e46bd1a
+
 importers:
 
   .:
@@ -25,7 +28,7 @@ importers:
         version: 8.23.1
       sanitize-html:
         specifier: ^2.18.2
-        version: 2.18.2
+        version: 2.18.2(patch_hash=16e8458768b43747ec771f24f1b32de319b7ea451743097220bc7efe9e46bd1a)
       sharp:
         specifier: ^0.35.6
         version: 0.35.6
@@ -941,7 +944,7 @@ snapshots:
 
   punycode.js@2.3.1: {}
 
-  sanitize-html@2.18.2:
+  sanitize-html@2.18.2(patch_hash=16e8458768b43747ec771f24f1b32de319b7ea451743097220bc7efe9e46bd1a):
     dependencies:
       escape-string-regexp: 4.0.0
       htmlparser2: 12.0.0

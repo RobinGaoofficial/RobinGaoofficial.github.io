@@ -2,3 +2,6 @@ allowBuilds:
   sharp: true
   '@swc/core': false
 nodeLinker: hoisted
+# Vercel disables require(ESM). Load the ESM parser with a native import.
+patchedDependencies:
+  sanitize-html@2.18.2: patches/sanitize-html.patch
