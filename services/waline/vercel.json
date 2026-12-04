@@ -1,0 +1,18 @@
+{
+  "installCommand": "node preview.mjs prepare && pnpm install --frozen-lockfile",
+  "buildCommand": "node preview.mjs build",
+  "outputDirectory": "public",
+  "rewrites": [{ "source": "/api/v1/:path*", "destination": "/api/handler?route=:path*" }],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "X-Frame-Options", "value": "DENY" },
+      { "key": "X-Robots-Tag", "value": "noindex" }
+    ] },
+    { "source": "/client.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] },
+    { "source": "/account.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] },
+    { "source": "/ui.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] },
+    { "source": "/discussion.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] }
+  ],
+  "functions": { "api/handler.js": { "maxDuration": 60 } }
+}
