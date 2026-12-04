@@ -48,6 +48,12 @@ test('HTTP registration, ownership, upload, threads, moderation, aliases, counte
     return api('/me');
   }
   assert.equal((await register(process.env.OWNER_EMAIL)).role, 'owner');
+  // Closing first-run registration must preserve the existing owner's access.
+  process.env.OWNER_BOOTSTRAP = 'false';
+  cookie = '';
+  await api('/auth/code', { email: process.env.OWNER_EMAIL, purpose: 'register' }, 'POST', 403);
+  await api('/auth/login', { email: process.env.OWNER_EMAIL, password: 'test-only-password' });
+  assert.equal((await api('/me')).role, 'owner');
   await api('/admin/overview');
   const owner = cookie;
   const visit = { path: '/a', title: 'A', visit: randomUUID() };
