@@ -172,6 +172,25 @@ try {
       await page.locator('[data-comments] textarea').fill('回复测试');
       await click('发表评论');
       await page.getByText('回复测试', { exact: true }).first().waitFor();
+      const source = page.locator('[data-comments] section').filter({
+        has: page.locator(':scope > div > p', { hasText: /^回复测试$/ }),
+      }).first();
+      const sourceId = await source.getAttribute('id');
+      await source.getByRole('button', { name: '引用', exact: true }).first().click();
+      const attribution = page.getByRole('link', { name: '引用 Robin 的评论' });
+      await attribution.first().waitFor();
+      await page.getByLabel('评论内容').fill('555');
+      await click('预览');
+      await page.locator('form').getByText('555', { exact: true }).waitFor();
+      await click('发表评论');
+      const answer = page.locator('[data-comments] section > div > p').filter({ hasText: /^555$/ }).first();
+      await answer.waitFor();
+      const quoted = answer.locator('..').locator('blockquote').first();
+      assert.equal(await quoted.getByRole('link').getAttribute('href'), '#' + sourceId);
+      assert.ok(await quoted.getByText('回复测试', { exact: true }).isVisible());
+      assert.ok(await quoted.evaluate(node => parseFloat(getComputedStyle(node).borderLeftWidth) > 0));
+      await quoted.getByRole('link').click();
+      assert.equal(new URL(page.url()).hash, '#' + sourceId);
       await click('查看图片 1');
       await page.keyboard.press('Escape');
       assert.ok((await page.locator('dialog[open]').count()) === 0);
@@ -182,9 +201,13 @@ try {
       await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
       await page.getByText('回复测试', { exact: true }).first().waitFor();
       assert.equal(await page.getByLabel('评论排序').inputValue(), 'hot');
-      const pair = page.locator('.rb-gallery').first().locator('img');
-      const [a, b] = await Promise.all([pair.first().boundingBox(), pair.nth(1).boundingBox()]);
-      assert.ok(a.y === b.y && b.x > a.x && b.x + b.width <= width);
+      const pair = page.locator('[data-comments] section').filter({ hasText: '多图测试 ' + width })
+        .locator('.rb-gallery img');
+      // Measure both thumbnails in one layout pass while the page scrolls to the new comment.
+      const bounds = await pair.evaluateAll(images => images.map(img => img.getBoundingClientRect().toJSON()));
+      assert.equal(bounds.length, 2);
+      const [a, b] = bounds;
+      assert.ok(a.width > 0 && a.y === b.y && b.x >= a.right && b.right <= width, JSON.stringify(bounds));
       await page.reload();
       await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
       assert.ok((await page.locator('[data-comments] section').count()) >= 2);

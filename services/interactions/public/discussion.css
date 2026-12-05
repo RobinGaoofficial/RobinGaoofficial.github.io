@@ -10,6 +10,43 @@
   resize: vertical;
   scroll-margin: 6rem;
 }
+.rb blockquote {
+  margin: 0.5rem 0 1rem;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: inherit;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+.rb blockquote > :first-child {
+  margin-top: 0;
+}
+.rb blockquote > :last-child {
+  margin-bottom: 0;
+}
+.rb .rb-source {
+  display: block;
+  width: fit-content;
+  margin-bottom: 0.25rem;
+  color: var(--accent);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-decoration: none;
+}
+.rb a.rb-source:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.rb .rb-source + p {
+  margin-top: 0;
+}
+.rb form > blockquote {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0;
+}
 .rb form {
   margin-block: 1rem;
 }

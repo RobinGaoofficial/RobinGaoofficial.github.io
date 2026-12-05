@@ -2,6 +2,27 @@ import { el, button, dialog } from './ui.js';
 import { account } from './account.js';
 import { client } from './client.js';
 const memory = new Map();
+function quotedText(row) {
+  return (row.body || '［图片］').split('\n').map(line => '> ' + line).join('\n');
+}
+function sourceLink(row) {
+  return el('a', {
+    className: 'rb-source',
+    href: '#comment-' + row.id,
+    title: '查看原评论',
+  }, '引用 ' + row.name + ' 的评论');
+}
+// Existing comments store Markdown. Attribute only a matching parent excerpt,
+// so a hand-written quotation is never presented as another user's words.
+function showBody(container, html, text, parent) {
+  container.innerHTML = html;
+  const prefix = parent?.name && quotedText(parent);
+  for (const block of container.querySelectorAll(':scope > blockquote')) {
+    const matches = block === container.firstElementChild && prefix &&
+      (text === prefix || text.startsWith(prefix + '\n\n'));
+    block.prepend(matches ? sourceLink(parent) : el('span', { className: 'rb-source' }, '引用'));
+  }
+}
 // Keep the original when it fits. The server still validates and strips metadata.
 async function prepareImage(file, limit) {
   if (file.size <= limit) return file;
@@ -105,6 +126,7 @@ export async function mount(root, previous) {
     api('/resources', { path, title: root.dataset.title, visit }),
   ]);
   const pages = new Map();
+  const rows = new Map();
   const refresh = () => mount(root, { sort: sort.value, pages });
   const profile = () => account({ api, base, config, user, refresh });
   const host = root.querySelector('[data-comments]'),
@@ -157,19 +179,13 @@ export async function mount(root, previous) {
       user?.id || 'guest',
       resource.id,
       edit?.id || parent?.id || 'new',
-      edit ? 'edit' : 'reply',
+      edit ? 'edit' : quote ? 'quote' : 'reply',
     ].join('.');
     const guestKey = ['robin', 'guest', resource.id, 'new', 'reply'].join('.');
     const draft =
       storage('localStorage', key) || (user && !parent && !edit ? storage('localStorage', guestKey) : '');
-    const initial =
-      edit?.body ??
-      (quote
-        ? parent.body
-            .split('\n')
-            .map((line) => '> ' + line)
-            .join('\n') + '\n\n'
-        : '');
+    const initial = edit?.body || '';
+    const prefix = quote ? quotedText(parent) + '\n\n' : '';
     const input = el('textarea', {
       rows: 4,
       maxLength: 10000,
@@ -185,7 +201,14 @@ export async function mount(root, previous) {
       form = el('form', {}, input, images, progress, tools, preview);
     editor.replaceChildren(form);
     if (parent || edit) {
-      form.prepend(el('strong', {}, edit ? '编辑评论' : '回复 ' + parent.name));
+      if (quote) {
+        const excerpt = el('blockquote');
+        excerpt.innerHTML = parent.html;
+        if (!parent.body) excerpt.append('［图片］');
+        excerpt.prepend(sourceLink(parent));
+        form.prepend(excerpt);
+        input.placeholder = '写下你对这条评论的回应…';
+      } else form.prepend(el('strong', {}, edit ? '编辑评论' : '回复 ' + parent.name));
       tools.append(button('取消', () => compose()));
       input.focus();
     }
@@ -197,7 +220,7 @@ export async function mount(root, previous) {
       const current = ++version;
       try {
         const result = await api('/comments/preview', { body: input.value });
-        if (current === version) preview.innerHTML = result.html;
+        if (current === version) showBody(preview, result.html, input.value, rows.get(edit?.parent_id));
       } catch (e) {
         alert.textContent = e.message;
       }
@@ -324,7 +347,7 @@ export async function mount(root, previous) {
           {
             resource_id: resource.id,
             parent_id: parent?.id,
-            body: input.value,
+            body: prefix + input.value,
             media: ids,
           },
           edit ? 'PATCH' : 'POST',
@@ -350,6 +373,7 @@ export async function mount(root, previous) {
   host.append(sort, list);
   if (previous) sort.value = previous.sort;
   function card(row) {
+    rows.set(row.id, row);
     const children = el('div', { className: 'rb-children' }),
       actions = el('nav');
     const item = el('section', { id: 'comment-' + row.id });
@@ -383,7 +407,7 @@ export async function mount(root, previous) {
           }),
         );
       const body = el('div');
-      body.innerHTML = row.html;
+      showBody(body, row.html, row.body, rows.get(row.parent_id));
       item.append(header, body);
       const urls = row.media.map(media);
       const photos = el('div', { className: 'rb-gallery' });
