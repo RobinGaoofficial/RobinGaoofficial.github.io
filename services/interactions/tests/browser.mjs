@@ -114,14 +114,15 @@ try {
     };
     try {
       await click('登录 / 注册');
-      await click('注册');
       await page.locator('[name=email]').fill(email);
-      await page.locator('[name=name]').fill('Robin');
-      await click('发送邮箱验证码');
-      await page.getByText(/若邮箱符合条件/).waitFor();
-      await page.locator('[name=code]').fill(mail.at(-1).body.match(/\d{8}/)[0]);
       const password = randomUUID().slice(0, 6);
       await page.locator('[name=password]').fill(password);
+      await page.locator('dialog button[type=submit]').click();
+      await page.getByLabel('首次注册验证码').waitFor();
+      assert.equal(await page.locator('[name=email]').inputValue(), email);
+      assert.equal(await page.locator('[name=password]').inputValue(), password);
+      await page.locator('[name=name]').fill('Robin');
+      await page.locator('[name=code]').fill(mail.at(-1).body.match(/\d{8}/)[0]);
       await page.locator('dialog button[type=submit]').click();
       await page.getByRole('button', { name: '发表评论' }).waitFor();
       await click('Robin');

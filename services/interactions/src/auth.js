@@ -74,9 +74,9 @@ async function checkFactor(ctx, id) {
   if (step === null) invalid();
   await ctx.db.query('UPDATE mfa_credentials SET last_step=$2 WHERE user_id=$1', [id, step]);
 }
-async function checkPassword(ctx, id) {
+async function validPassword(ctx, id) {
   const row = await one(ctx.db, 'SELECT hash FROM password_credentials WHERE user_id=$1', [id]);
-  if (!(await matches(passwordOf(ctx.body.password), row?.hash)) || !row) invalid();
+  return (await matches(passwordOf(ctx.body.password), row?.hash)) && Boolean(row);
 }
 async function revoke(ctx, id, all = true) {
   await ctx.db.query('DELETE FROM sessions WHERE user_id=$1 AND ($2 OR digest<>$3)', [
@@ -97,16 +97,14 @@ async function emailAuth(ctx, action) {
     fail(403, '博主初始化已关闭');
   if (purpose === 'register' && !settings.registration && !owner) fail(403, '暂未开放注册');
   await ctx.limit('email:' + digest(email), 12, 600);
-  const user = await one(
+  const account = await one(
     db,
-    `SELECT u.id FROM users u JOIN user_emails e ON e.user_id=u.id
-    WHERE e.email=$1 AND u.status='active' FOR UPDATE OF u`,
+    `SELECT u.id,u.status FROM users u JOIN user_emails e ON e.user_id=u.id
+    WHERE e.email=$1 FOR UPDATE OF u`,
     [email],
   );
-  if (action === 'code') {
-    if (purpose === 'login') fail(400, '请选择注册或重置密码');
-    await ctx.limit('mail:' + digest(email), 1, 60);
-    if ((purpose === 'register') === Boolean(user)) return { ok: true };
+  const user = account?.status === 'active' ? account : null;
+  async function sendCode(purpose) {
     const code = String(randomInt(10000000, 100000000));
     await db.query(
       `INSERT INTO verification_tokens(purpose,identity,digest) VALUES ($1,$2,$3)
@@ -119,10 +117,28 @@ async function emailAuth(ctx, action) {
       purpose === 'register' ? '验证注册邮箱' : '重置密码',
       `验证码 ${code}，10 分钟内有效。`,
     );
+  }
+  if (action === 'code') {
+    if (purpose === 'login') fail(400, '请选择注册或重置密码');
+    await ctx.limit('mail:' + purpose + ':' + digest(email), 1, 60);
+    if (purpose === 'register' ? !account : user) await sendCode(purpose);
     return { ok: true };
   }
   if (action === 'login') {
-    await checkPassword(ctx, user?.id || null);
+    if (!(await validPassword(ctx, user?.id || null))) {
+      if (body.autoRegister !== true || !settings.registration) invalid();
+      // Give incorrect passwords and unknown addresses the same response.
+      // Only an unused address may receive a registration challenge.
+      const reserved = email === process.env.OWNER_EMAIL?.trim().toLowerCase();
+      try {
+        await ctx.limit('mail:register:' + digest(email), 1, 60);
+      } catch (error) {
+        if (error.status !== 429) throw error;
+        return { verificationRequired: true };
+      }
+      if (!account && (!reserved || owner)) await sendCode('register');
+      return { verificationRequired: true };
+    }
     await checkFactor(ctx, user.id);
     return session(ctx, user.id);
   }
@@ -135,7 +151,7 @@ async function emailAuth(ctx, action) {
   if (!consumed) invalid();
   const hash = await hashPassword(passwordOf(body.password));
   if (action === 'register') {
-    if (user) invalid();
+    if (account) invalid();
     const created = await one(db, 'INSERT INTO users(name,role) VALUES ($1,$2) RETURNING id', [
       nameOf(body.name),
       owner ? 'owner' : 'reader',
@@ -233,7 +249,7 @@ export async function auth(ctx) {
   } else {
     await ctx.limit('security:' + id, 10, 600);
     await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [id]);
-    await checkPassword(ctx, id);
+    if (!(await validPassword(ctx, id))) invalid();
     if (path === '/me/setup') {
       if (await one(db, 'SELECT 1 FROM mfa_credentials WHERE user_id=$1', [id])) fail(409, '已启用双重验证');
       const secret = new Secret().base32;

@@ -97,6 +97,7 @@ export async function account({ api, refresh, user, config, base }) {
         if (!save.disabled) click();
       };
       form.append(save);
+      return save;
     }
     if (!user) {
       if (page === 'finish') {
@@ -135,8 +136,45 @@ export async function account({ api, refresh, user, config, base }) {
       ).autocomplete = page === 'login' ? 'current-password' : 'new-password';
       if (page !== 'register') field('factor', '双重验证码或恢复码（如已开启）', 'text', '', false);
       if (page === 'login') field('remember', '保持登录 30 天', 'checkbox');
-      submit(labels[page], async (data) => {
-        await api('/auth/' + page, data);
+      const autoRegister = page === 'login' && config.registration;
+      if (autoRegister)
+        form.append(el('small', {}, '首次使用此邮箱？点击登录后，验证邮箱即可自动注册。'));
+      let challenge;
+      const save = submit(labels[page], async (data) => {
+        error.textContent = '';
+        if (autoRegister && data.code?.trim()) {
+          await api('/auth/register', {
+            ...data,
+            name: data.name.trim() || '读者' + crypto.randomUUID().slice(0, 6),
+          });
+          return done();
+        }
+        const result = await api('/auth/' + page, autoRegister ? { ...data, autoRegister: true } : data);
+        if (result.verificationRequired) {
+          if (!challenge) {
+            challenge = el('div', { role: 'status' });
+            const code = field('code', '首次注册验证码', 'text', '', false);
+            code.autocomplete = 'one-time-code';
+            code.inputMode = 'numeric';
+            const name = field('name', '昵称（选填，留空自动生成）', 'text', '', false);
+            name.maxLength = 50;
+            form.insertBefore(challenge, save);
+            form.insertBefore(code.parentElement, save);
+            form.insertBefore(name.parentElement, save);
+            code.oninput = () => {
+              save.textContent = code.value.trim() ? '验证并登录' : '登录';
+            };
+            fields.email.oninput = () => {
+              code.value = '';
+              code.oninput();
+              challenge.textContent = '邮箱已更改，请重新点击登录。';
+            };
+          }
+          challenge.textContent =
+            '新邮箱请填写邮件中的验证码，10 分钟内有效。未收到可在 1 分钟后留空重试。已有账号请留空验证码，检查密码后登录，或选择找回密码。';
+          fields.code.focus();
+          return;
+        }
         if (page === 'reset') {
           await show('login');
           error.textContent = '密码已更新，请登录';

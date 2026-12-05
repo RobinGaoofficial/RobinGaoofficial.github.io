@@ -62,8 +62,34 @@ test('HTTP registration, ownership, upload, threads, moderation, aliases, counte
   assert.equal(Number((await api('/resources', visit)).views), 1);
   await api('/admin/resources', { ids: [r.id], action: 'alias', path: '/b' });
   assert.equal((await api('/resources', { ...visit, path: '/b' })).id, r.id);
-  assert.equal((await register('reader@example.org')).role, 'reader');
+  cookie = '';
+  const first = { email: 'reader@example.org', password: 'abc123', autoRegister: true };
+  cookie = owner;
+  await api('/admin/settings', { registration: false });
+  cookie = '';
+  const before = mail.length;
+  await api('/auth/login', first, 'POST', 401);
+  assert.equal(mail.length, before);
+  cookie = owner;
+  await api('/admin/settings', { registration: true });
+  cookie = '';
+  await api('/auth/login', { ...first, autoRegister: false }, 'POST', 401);
+  const pendingLogin = await api('/auth/login', first);
+  assert.deepEqual(pendingLogin, { verificationRequired: true });
+  assert.equal(await api('/me'), null);
+  const signupCode = mail.at(-1).body.match(/\d{8}/)[0];
+  assert.deepEqual(await api('/auth/login', first), pendingLogin);
+  assert.equal(mail.length, before + 1);
+  await api('/auth/register', { ...first, code: 'invalid', name: 'Reader' }, 'POST', 401);
+  await api('/auth/register', { ...first, code: signupCode, name: 'Reader' });
+  assert.equal((await api('/me')).role, 'reader');
   const reader = cookie;
+  cookie = '';
+  const sent = mail.length;
+  assert.deepEqual(await api('/auth/login', { ...first, password: 'incorrect' }), pendingLogin);
+  assert.equal(mail.length, sent);
+  assert.equal(await api('/me'), null);
+  cookie = reader;
   await api('/admin/users', undefined, 'GET', 403);
   const img = await sharp({ create: { width: 3, height: 4, channels: 3, background: 'red' } })
     .png()
@@ -112,6 +138,7 @@ test('HTTP registration, ownership, upload, threads, moderation, aliases, counte
   const { recovery } = await api('/me/enable', { password, factor });
   assert.equal(recovery.length, 8);
   await api('/auth/logout', {});
+  await api('/auth/login', { email, password, autoRegister: true }, 'POST', 401);
   await api('/auth/login', { email, password, factor: recovery[0] });
   assert.equal((await api('/me/details')).mfa, true);
   await api('/me/disable', { password, factor: recovery[1] });

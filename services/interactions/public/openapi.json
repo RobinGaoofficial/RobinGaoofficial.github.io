@@ -72,7 +72,7 @@
       "post": {
         "parameters": [],
         "responses": {
-          "200": { "description": "成功" },
+          "200": { "description": "ok=true 表示已登录。verificationRequired=true 表示尚未登录，新用户需用邮箱验证码调用 /auth/register，已有用户可重试登录。" },
           "default": { "description": "请求失败，JSON error 字段包含原因" }
         },
         "requestBody": {
@@ -84,6 +84,7 @@
                   "email": { "type": "string" },
                   "password": { "type": "string" },
                   "factor": { "type": "string" },
+                  "autoRegister": { "type": "boolean", "default": false, "description": "允许在开放注册时向新邮箱发送注册验证码" },
                   "remember": { "type": "boolean" }
                 }
               }
