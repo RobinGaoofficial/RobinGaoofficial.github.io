@@ -75,7 +75,7 @@ export async function account({ api, refresh, user, config, base }) {
         checked: type === 'checkbox' && !!value,
         value: type === 'checkbox' ? '' : value,
       });
-      if (type === 'password') input.minLength = 12;
+      if (type === 'password') input.minLength = 6;
       fields[name] = input;
       form.append(el('label', {}, title, input));
       return input;
@@ -130,7 +130,7 @@ export async function account({ api, refresh, user, config, base }) {
       }
       field(
         'password',
-        page === 'reset' ? '新密码（至少 12 位）' : '密码（至少 12 位）',
+        page === 'reset' ? '新密码（至少 6 位）' : '密码（至少 6 位）',
         'password',
       ).autocomplete = page === 'login' ? 'current-password' : 'new-password';
       if (page !== 'register') field('factor', '双重验证码或恢复码（如已开启）', 'text', '', false);
@@ -236,7 +236,7 @@ export async function account({ api, refresh, user, config, base }) {
     }
     field('password', '当前密码', 'password');
     const factor = field('factor', '双重验证码或恢复码', 'text', '', false);
-    field('next', '新密码', 'password', '', false);
+    field('next', '新密码（至少 6 位）', 'password', '', false);
     submit('修改密码', async (data) => {
       await api('/me/password', data);
       await done();

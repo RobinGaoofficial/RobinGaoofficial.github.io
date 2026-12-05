@@ -120,7 +120,7 @@ try {
       await click('发送邮箱验证码');
       await page.getByText(/若邮箱符合条件/).waitFor();
       await page.locator('[name=code]').fill(mail.at(-1).body.match(/\d{8}/)[0]);
-      const password = randomUUID();
+      const password = randomUUID().slice(0, 6);
       await page.locator('[name=password]').fill(password);
       await page.locator('dialog button[type=submit]').click();
       await page.getByRole('button', { name: '发表评论' }).waitFor();

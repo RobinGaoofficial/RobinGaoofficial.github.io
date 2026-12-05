@@ -22,8 +22,8 @@ function nameOf(value) {
   return name;
 }
 function passwordOf(password) {
-  if (typeof password !== 'string' || password.length < 12 || password.length > 256)
-    fail(400, '密码需为 12 至 256 个字符');
+  if (typeof password !== 'string' || password.length < 6 || password.length > 256)
+    fail(400, '密码需为 6 至 256 个字符');
   return password;
 }
 export async function currentUser(ctx) {

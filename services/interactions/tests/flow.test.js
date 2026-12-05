@@ -44,7 +44,8 @@ test('HTTP registration, ownership, upload, threads, moderation, aliases, counte
     cookie = '';
     await api('/auth/code', { email, purpose: 'register' });
     const code = mail.at(-1).body.match(/\d{8}/)[0];
-    await api('/auth/register', { email, code, name: 'Robin', password: 'test-only-password' });
+    await api('/auth/register', { email, code, name: 'Robin', password: 'abc12' }, 'POST', 400);
+    await api('/auth/register', { email, code, name: 'Robin', password: 'abc123' });
     return api('/me');
   }
   assert.equal((await register(process.env.OWNER_EMAIL)).role, 'owner');
@@ -52,7 +53,7 @@ test('HTTP registration, ownership, upload, threads, moderation, aliases, counte
   process.env.OWNER_BOOTSTRAP = 'false';
   cookie = '';
   await api('/auth/code', { email: process.env.OWNER_EMAIL, purpose: 'register' }, 'POST', 403);
-  await api('/auth/login', { email: process.env.OWNER_EMAIL, password: 'test-only-password' });
+  await api('/auth/login', { email: process.env.OWNER_EMAIL, password: 'abc123' });
   assert.equal((await api('/me')).role, 'owner');
   await api('/admin/overview');
   const owner = cookie;
@@ -99,8 +100,12 @@ test('HTTP registration, ownership, upload, threads, moderation, aliases, counte
   await db.query('DELETE FROM rate_limits');
   await api('/auth/code', { email, purpose: 'reset' });
   const code = mail.at(-1).body.match(/\d{8}/)[0];
-  const password = randomUUID();
-  await api('/auth/reset', { email, code, password });
+  const password = 'new456';
+  await api('/auth/reset', { email, code, password: 'short' }, 'POST', 400);
+  await api('/auth/reset', { email, code, password: 'reset6' });
+  await api('/auth/login', { email, password: 'reset6' });
+  await api('/me/password', { password: 'reset6', next: 'short' }, 'POST', 400);
+  await api('/me/password', { password: 'reset6', next: password });
   await api('/auth/login', { email, password });
   const setup = await api('/me/setup', { password });
   const factor = new TOTP({ secret: setup.secret }).generate();
