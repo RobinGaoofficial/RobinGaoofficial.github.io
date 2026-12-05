@@ -449,13 +449,23 @@ export async function mount(root, previous) {
       }
     }
     if (row.replies) {
-      const toggle = button('展开 / 收起回复', async () => {
+      const toggle = button('', async () => {
         if (children.childElementCount) {
           pages.delete(row.id);
           children.querySelectorAll('section[id]').forEach((node) => pages.delete(node.id.slice(8)));
           children.replaceChildren();
         } else await load(children, row.id);
       });
+      children.id = 'replies-' + row.id;
+      toggle.setAttribute('aria-controls', children.id);
+      const syncToggle = () => {
+        const expanded = children.childElementCount > 0;
+        toggle.textContent = expanded ? '收起回复' : '展开回复';
+        toggle.setAttribute('aria-expanded', String(expanded));
+      };
+      // Restoring a thread or following a permalink can open it without a click.
+      new MutationObserver(syncToggle).observe(children, { childList: true });
+      syncToggle();
       actions.append(toggle);
     }
     item.append(actions, children);

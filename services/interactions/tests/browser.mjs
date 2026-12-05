@@ -176,6 +176,20 @@ try {
         has: page.locator(':scope > div > p', { hasText: /^回复测试$/ }),
       }).first();
       const sourceId = await source.getAttribute('id');
+      const parentId = await source.locator('xpath=ancestor::section[1]').getAttribute('id');
+      const toggle = page.locator('#' + parentId + ' > nav > button[aria-expanded]');
+      async function checkToggle(expanded) {
+        await toggle.waitFor();
+        assert.equal(await toggle.innerText(), expanded ? '收起回复' : '展开回复');
+        assert.equal(await toggle.getAttribute('aria-expanded'), String(expanded));
+        assert.equal(await page.locator('#' + sourceId).isVisible(), expanded);
+      }
+      await checkToggle(true);
+      await toggle.click();
+      await checkToggle(false);
+      await toggle.click();
+      await source.waitFor();
+      await checkToggle(true);
       await source.getByRole('button', { name: '引用', exact: true }).first().click();
       const attribution = page.getByRole('link', { name: '引用 Robin 的评论' });
       await attribution.first().waitFor();
@@ -191,6 +205,7 @@ try {
       assert.ok(await quoted.evaluate(node => parseFloat(getComputedStyle(node).borderLeftWidth) > 0));
       await quoted.getByRole('link').click();
       assert.equal(new URL(page.url()).hash, '#' + sourceId);
+      const replyLink = page.url();
       await click('查看图片 1');
       await page.keyboard.press('Escape');
       assert.ok((await page.locator('dialog[open]').count()) === 0);
@@ -201,6 +216,7 @@ try {
       await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
       await page.getByText('回复测试', { exact: true }).first().waitFor();
       assert.equal(await page.getByLabel('评论排序').inputValue(), 'hot');
+      await checkToggle(true);
       const pair = page.locator('[data-comments] section').filter({ hasText: '多图测试 ' + width })
         .locator('.rb-gallery img');
       // Measure both thumbnails in one layout pass while the page scrolls to the new comment.
@@ -211,6 +227,10 @@ try {
       await page.reload();
       await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
       assert.ok((await page.locator('[data-comments] section').count()) >= 2);
+      await page.goto(replyLink);
+      await page.reload();
+      await source.waitFor();
+      await checkToggle(true);
       await page.goto(base + '/admin/');
       await page.getByText('近 14 天阅读与评论').waitFor();
       for (const area of [
