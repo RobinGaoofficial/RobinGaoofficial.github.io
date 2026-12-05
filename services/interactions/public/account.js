@@ -4,6 +4,15 @@ async function crop(file, api) {
   const { modal, content } = dialog('裁剪头像');
   const canvas = el('canvas', { width: 256, height: 256 }),
     pen = canvas.getContext('2d');
+  const sample = el('canvas', {
+    width: 108,
+    height: 108,
+    className: 'rb-crop-sample',
+    role: 'img',
+    ariaLabel: '评论头像预览',
+  });
+  const small = sample.getContext('2d');
+  const frame = el('div', { className: 'rb-crop-frame' }, canvas);
   const sliders = ['缩放', '水平位置', '垂直位置'].map((title, i) =>
     el('input', {
       type: 'range',
@@ -13,8 +22,10 @@ async function crop(file, api) {
       value: i ? 50 : 100,
     }),
   );
+  const cropSize = () => (Math.min(bitmap.width, bitmap.height) * 100) / sliders[0].value;
   function draw() {
-    const size = (Math.min(bitmap.width, bitmap.height) * 100) / sliders[0].value;
+    const size = cropSize();
+    pen.clearRect(0, 0, 256, 256);
     pen.drawImage(
       bitmap,
       ((bitmap.width - size) * sliders[1].value) / 100,
@@ -26,7 +37,28 @@ async function crop(file, api) {
       256,
       256,
     );
+    small.clearRect(0, 0, sample.width, sample.height);
+    small.drawImage(canvas, 0, 0, sample.width, sample.height);
   }
+  let drag;
+  canvas.onpointerdown = (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    drag = { x: event.clientX, y: event.clientY, left: +sliders[1].value, top: +sliders[2].value };
+  };
+  canvas.onlostpointercapture = () => {
+    drag = null;
+  };
+  canvas.onpointermove = (event) => {
+    if (!drag || !canvas.hasPointerCapture(event.pointerId)) return;
+    const size = cropSize();
+    const scale = (100 * size) / canvas.getBoundingClientRect().width;
+    if (bitmap.width > size)
+      sliders[1].value = drag.left - ((event.clientX - drag.x) * scale) / (bitmap.width - size);
+    if (bitmap.height > size)
+      sliders[2].value = drag.top - ((event.clientY - drag.y) * scale) / (bitmap.height - size);
+    draw();
+  };
   draw();
   sliders.forEach((s) => (s.oninput = draw));
   return new Promise((resolve) => {
@@ -34,14 +66,29 @@ async function crop(file, api) {
       bitmap.close();
       resolve(null);
     });
+    const reset = button('重置', () => {
+      sliders.forEach((slider, i) => {
+        slider.value = i ? 50 : 100;
+      });
+      draw();
+    });
+    const apply = button('使用头像', async () => {
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/webp'));
+      resolve((await api('/media?avatar=1', blob)).id);
+      modal.close();
+    });
+    apply.className = 'rb-crop-apply';
+    content.className = 'rb-crop';
     content.append(
-      canvas,
-      ...sliders.map((s) => el('label', {}, s.ariaLabel, s)),
-      button('使用头像', async () => {
-        const blob = await new Promise((done) => canvas.toBlob(done, 'image/webp'));
-        resolve((await api('/media?avatar=1', blob)).id);
-        modal.close();
-      }),
+      frame,
+      el(
+        'div',
+        { className: 'rb-crop-controls' },
+        el('div', { className: 'tools' }, sample, '评论头像预览'),
+        el('small', {}, '拖动图片或调整滑块。圆圈内是头像的显示范围。'),
+        ...sliders.map((s) => el('label', {}, s.ariaLabel, s)),
+        el('nav', {}, reset, apply),
+      ),
     );
   });
 }
@@ -109,6 +156,7 @@ export async function account({ api, refresh, user, config, base }) {
         return;
       }
       const labels = { login: '登录', register: '注册', reset: '找回密码' };
+      const mailHint = '验证码 10 分钟内有效。若未收到，请检查垃圾邮件文件夹。';
       form.append(
         el(
           'nav',
@@ -121,11 +169,14 @@ export async function account({ api, refresh, user, config, base }) {
       field('email', '邮箱', 'email').autocomplete = 'email';
       if (page === 'register') field('name', '昵称');
       if (page !== 'login') {
+        const delivery = el('small', { role: 'status' }, mailHint);
         form.append(
           button('发送邮箱验证码', async () => {
             await api('/auth/code', { email: fields.email.value, purpose: page });
-            error.textContent = '若邮箱符合条件，验证码将在 10 分钟内有效。';
+            error.textContent = '';
+            delivery.textContent = '若邮箱符合条件，系统已安排发送。' + mailHint;
           }),
+          delivery,
         );
         field('code', '邮箱验证码').autocomplete = 'one-time-code';
       }
@@ -137,8 +188,7 @@ export async function account({ api, refresh, user, config, base }) {
       if (page !== 'register') field('factor', '双重验证码或恢复码（如已开启）', 'text', '', false);
       if (page === 'login') field('remember', '保持登录 30 天', 'checkbox');
       const autoRegister = page === 'login' && config.registration;
-      if (autoRegister)
-        form.append(el('small', {}, '首次使用此邮箱？点击登录后，验证邮箱即可自动注册。'));
+      if (autoRegister) form.append(el('small', {}, '首次使用此邮箱？点击登录后，验证邮箱即可自动注册。'));
       let challenge;
       const save = submit(labels[page], async (data) => {
         error.textContent = '';
@@ -171,7 +221,9 @@ export async function account({ api, refresh, user, config, base }) {
             };
           }
           challenge.textContent =
-            '新邮箱请填写邮件中的验证码，10 分钟内有效。未收到可在 1 分钟后留空重试。已有账号请留空验证码，检查密码后登录，或选择找回密码。';
+            '首次注册请填写邮箱验证码。' +
+            mailHint +
+            '可在 1 分钟后留空重试。已有账号请留空验证码，检查密码后登录，或选择找回密码。';
           fields.code.focus();
           return;
         }
@@ -242,7 +294,13 @@ export async function account({ api, refresh, user, config, base }) {
     form.append(details.email);
     if (page === 'profile') {
       if (config.media) {
-        const img = el('img', { width: 72, height: 72, alt: '头像', hidden: !avatar });
+        const img = el('img', {
+          width: 72,
+          height: 72,
+          alt: '头像',
+          className: 'rb-profile-avatar',
+          hidden: !avatar,
+        });
         if (avatar) img.src = base + '/api/v1/media/' + avatar;
         const file = field('avatar', '更换头像', 'file', '', false);
         file.accept = 'image/png,image/jpeg,image/webp';

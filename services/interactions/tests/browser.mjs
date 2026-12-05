@@ -114,11 +114,17 @@ try {
     };
     try {
       await click('登录 / 注册');
+      for (const tab of ['注册', '找回密码']) {
+        await page.locator('dialog nav').getByRole('button', { name: tab, exact: true }).click();
+        await page.getByText(/请检查垃圾邮件/).waitFor();
+      }
+      await page.locator('dialog nav').getByRole('button', { name: '登录', exact: true }).click();
       await page.locator('[name=email]').fill(email);
       const password = randomUUID().slice(0, 6);
       await page.locator('[name=password]').fill(password);
       await page.locator('dialog button[type=submit]').click();
       await page.getByLabel('首次注册验证码').waitFor();
+      await page.getByText(/请检查垃圾邮件/).waitFor();
       assert.equal(await page.locator('[name=email]').inputValue(), email);
       assert.equal(await page.locator('[name=password]').inputValue(), password);
       await page.locator('[name=name]').fill('Robin');
@@ -135,18 +141,49 @@ try {
           .png()
           .toBuffer(),
       };
+      // A horizontal red gradient gives the preview a predictable position marker.
+      // Keep the other channels noisy to exercise compression with a large file.
+      const raw = randomBytes(1800 * 800 * 3);
+      for (let i = 0; i < raw.length; i += 3) raw[i] = Math.round(((i / 3) % 1800) * 255 / 1799);
       const large = {
         ...picture,
-        buffer: await sharp(randomBytes(1800 * 800 * 3), {
+        buffer: await sharp(raw, {
           raw: { width: 1800, height: 800, channels: 3 },
         })
-          .png()
+          .png({ compressionLevel: 0 })
           .toBuffer(),
       };
       assert.ok(large.buffer.length > 3 * 1024 * 1024);
       await page.locator('dialog input[type=file]').setInputFiles(large);
+      const crop = page.getByRole('dialog', { name: '裁剪头像' });
+      const sample = crop.getByLabel('评论头像预览');
+      await sample.waitFor();
+      assert.ok(await crop.evaluate((node) => node.scrollWidth <= node.clientWidth));
+      assert.equal(await sample.evaluate((node) => getComputedStyle(node).borderRadius), '50%');
+      assert.equal((await sample.boundingBox()).width, 36);
+      const marker = () => sample.evaluate((node) =>
+        node.getContext('2d').getImageData(node.width / 4, node.height / 2, 1, 1).data[0]);
+      const original = await marker();
+      assert.ok(Math.abs(original - 99) <= 2);
+      const frame = crop.locator('.rb-crop-frame canvas');
+      await frame.scrollIntoViewIfNeeded();
+      const box = await frame.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 4 });
+      await page.mouse.up();
+      assert.ok(Math.abs((await marker()) - 128) <= 3, 'drag moves the preview');
+      await crop.getByRole('button', { name: '重置' }).click();
+      await crop.getByLabel('缩放').press('End');
+      assert.ok(Math.abs((await marker()) - 120) <= 2, 'zoom updates the preview');
+      await crop.getByRole('button', { name: '重置' }).click();
+      assert.ok(Math.abs((await marker()) - original) <= 2, 'reset restores the original crop');
       await click('使用头像');
       await page.locator('dialog img[alt=头像]:visible').waitFor();
+      assert.equal(
+        await page.locator('dialog img[alt=头像]').evaluate((node) => getComputedStyle(node).borderRadius),
+        '50%',
+      );
       await click('保存资料');
       await page.locator('dialog').waitFor({ state: 'detached' });
       await click('Robin');
@@ -164,7 +201,11 @@ try {
       await page.getByText('移除', { exact: true }).waitFor();
       if (touch) await click('发表评论');
       else await page.locator('[data-comments] textarea').press('Control+Enter');
-      const single = page.locator('[data-comments] section').filter({ hasText: '欢迎 ' + width }).locator('.rb-gallery img').first();
+      const single = page
+        .locator('[data-comments] section')
+        .filter({ hasText: '欢迎 ' + width })
+        .locator('.rb-gallery img')
+        .first();
       await single.waitFor();
       await single.evaluate((img) => img.decode());
       assert.equal(await single.evaluate((img) => img.naturalWidth), 1600);
@@ -173,9 +214,12 @@ try {
       await page.locator('[data-comments] textarea').fill('回复测试');
       await click('发表评论');
       await page.getByText('回复测试', { exact: true }).first().waitFor();
-      const source = page.locator('[data-comments] section').filter({
-        has: page.locator(':scope > div > p', { hasText: /^回复测试$/ }),
-      }).first();
+      const source = page
+        .locator('[data-comments] section')
+        .filter({
+          has: page.locator(':scope > div > p', { hasText: /^回复测试$/ }),
+        })
+        .first();
       const sourceId = await source.getAttribute('id');
       const parentId = await source.locator('xpath=ancestor::section[1]').getAttribute('id');
       const toggle = page.locator('#' + parentId + ' > nav > button[aria-expanded]');
@@ -203,7 +247,7 @@ try {
       const quoted = answer.locator('..').locator('blockquote').first();
       assert.equal(await quoted.getByRole('link').getAttribute('href'), '#' + sourceId);
       assert.ok(await quoted.getByText('回复测试', { exact: true }).isVisible());
-      assert.ok(await quoted.evaluate(node => parseFloat(getComputedStyle(node).borderLeftWidth) > 0));
+      assert.ok(await quoted.evaluate((node) => parseFloat(getComputedStyle(node).borderLeftWidth) > 0));
       await quoted.getByRole('link').click();
       assert.equal(new URL(page.url()).hash, '#' + sourceId);
       const replyLink = page.url();
@@ -218,10 +262,14 @@ try {
       await page.getByText('回复测试', { exact: true }).first().waitFor();
       assert.equal(await page.getByLabel('评论排序').inputValue(), 'hot');
       await checkToggle(true);
-      const pair = page.locator('[data-comments] section').filter({ hasText: '多图测试 ' + width })
+      const pair = page
+        .locator('[data-comments] section')
+        .filter({ hasText: '多图测试 ' + width })
         .locator('.rb-gallery img');
       // Measure both thumbnails in one layout pass while the page scrolls to the new comment.
-      const bounds = await pair.evaluateAll(images => images.map(img => img.getBoundingClientRect().toJSON()));
+      const bounds = await pair.evaluateAll((images) =>
+        images.map((img) => img.getBoundingClientRect().toJSON()),
+      );
       assert.equal(bounds.length, 2);
       const [a, b] = bounds;
       assert.ok(a.width > 0 && a.y === b.y && b.x >= a.right && b.right <= width, JSON.stringify(bounds));
