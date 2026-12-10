@@ -9,7 +9,7 @@ kramdown:
   input: GFM
   hard_wrap: true
 permalink: /posts/:title.html
-waline:
+interactions:
   # Set only after the server/database and owner account are ready.
   server_url: "https://comments.gaobinbin.dev"
 defaults:

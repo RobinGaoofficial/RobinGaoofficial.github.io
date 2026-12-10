@@ -4,19 +4,19 @@
 
 本站使用 GitHub Pages 的 Jekyll/Liquid 构建静态 HTML，原生 CSS 和 JavaScript 增强交互，无前端打包框架。正式域名由 `CNAME` 及 GitHub Pages 设置关联，`_config.yml` 的 url 为 https://gaobinbin.dev、baseurl 为空。
 
-浏览器读取文章 HTML；搜索在客户端处理首页卡片的数据，不请求搜索服务器。文章互动经 HTTPS 请求独立的 Waline Vercel 服务，由 Neon PostgreSQL 持久化。GitHub Pages 不运行 Node 后端；仓库中 `services`、`tools`、`tests`、`docs` 和 node_modules 被排除输出。
+浏览器读取文章 HTML；搜索在客户端处理首页卡片的数据，不请求搜索服务器。文章互动经 HTTPS 请求部署在 Vercel 的互动服务，由 Neon PostgreSQL 持久化。GitHub Pages 不运行 Node 后端；仓库中 `services`、`tools`、`tests`、`docs` 和 node_modules 被排除输出。
 
-两个独立发布链：main 推送触发 Pages；同一仓库的 Vercel 项目 Root Directory 是 `services/waline`。必须分别确认部署状态，不能以 Pages 成功推断评论服务成功。
+两个独立发布链：main 推送触发 Pages；同一仓库的 Vercel 项目 切换时将 Root Directory 设为 `services/interactions`。必须分别确认部署状态，不能以 Pages 成功推断评论服务成功。
 
 ## 文件地图
 
 | 路径 | 职责 |
 | --- | --- |
-| `_config.yml` | 标题、域名、时区、文章路径、排除目录、Waline 地址 |
+| `_config.yml` | 标题、域名、时区、文章路径、排除目录、互动服务地址 |
 | `_layouts/default.html` | 全站 head、导航、主题、页脚、资源入口、canonical/RSS/robots 元数据 |
 | `_layouts/post.html` | 正文、文章互动条件、相邻文章导航 |
 | `_includes/planet.html` | 首页 SVG 星球与前后遮挡 |
-| `_includes/post-interactions.html` | 文章互动 DOM 和 Waline 配置 |
+| `_includes/post-interactions.html` | 文章互动 DOM 和服务配置 |
 | `index.html` | 首页、文章卡片及筛选容器 |
 | `archive.html`、`categories.html` | 归档和分类 |
 | `about.md`、`404.html` | 普通内容页，不启用文章互动 |
@@ -26,11 +26,10 @@
 | `assets/js/theme.js`、`reading.js` | 主题、目录、代码与图片增强 |
 | `assets/js/post-browser.js`、`search.js`、`filter-controls.js` | 查询、排序、分页、筛选 UI |
 | `assets/js/interactions.js` | 分享、服务连接及互动状态 |
-| `assets/vendor/waline` | 固定版本客户端及许可，不直接手工修改 |
 | `feed.xml`、`sitemap.xml`、`robots.txt` | 订阅、索引发现、抓取偏好 |
 | `content-use.md` | 公开引用与训练使用声明 |
-| `tools`、`tests` | 写作发布、vendor 同步、预览工具、Node 测试 |
-| `services/waline` | 评论服务源码、独立依赖锁、环境变量示例、数据库初始化 SQL |
+| `tools`、`tests` | 写作发布、预览工具、Node 测试 |
+| `services/interactions` | 评论服务源码、独立依赖锁、环境变量示例、数据库初始化 SQL |
 
 ## 本地开发
 
@@ -38,11 +37,15 @@
 
 ```powershell
 pnpm install --frozen-lockfile
+cd services/interactions
+pnpm install --frozen-lockfile
+npm test
+cd ../..
 npm test
 node tools/preview-interactions.cjs
 ```
 
-预览工具为互动页面夹具，访问 http://127.0.0.1:4174/posts/interaction-preview.html 。`?disabled` 测试无后端，`?offline` 测试断线；临时计数不证明生产数据库、注册或发信正常。
+先配置独立测试库，设置 BLOG_ORIGIN=http://127.0.0.1:4174 和 SERVICE_ORIGIN=http://127.0.0.1:3100，在服务目录执行迁移并启动服务。预览时，访问 http://127.0.0.1:4174/posts/interaction-preview.html 。`?disabled` 测试无后端，`?offline` 测试断线；临时计数不证明生产数据库、注册或发信正常。
 
 修改站点 CSS、JS 或其 `include_relative` 组件后，运行 `npm run assets:versions` 并一起提交更新的 `_data/asset_versions.json`。只修改文章时无需更新清单。
 
@@ -68,21 +71,9 @@ Google-Extended 同时控制训练和部分 grounding，因此无法用该单一
 
 参考：[OpenAI bots](https://developers.openai.com/api/docs/bots)、[Anthropic crawler](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)、[Google crawler controls](https://developers.google.com/crawling/docs/about-crawling)、[Common Crawl CCBot](https://www.commoncrawl.org/ccbot)。
 
-## Waline 与数据
+## 互动服务与数据
 
-客户端固定 @waline/client 3.16.2，后端 @waline/vercel 1.43.7，服务端 Node24 / pnpm11.25.0。生产地址 https://robin-blog-comments.vercel.app 。数据库 Neon Free iad1，已有 wl_comment、wl_counter、wl_users。**不要在已有库重新执行 waline.pgsql**。首个管理员已存在。
-
-`services/waline/index.cjs` 加载 `comment-policy.cjs`：用户只能改自己的评论正文，包括管理员；管理员管理权限与正文编辑分开。客户端同样只给作者显示编辑图标，服务端才是权限边界。
-
-`tools/patch-waline.cjs` 修复 QQ 资料空值、PostgreSQL 数字回复 ID 和编辑按钮范围；`tools/sync-waline.cjs` 应用补丁并同步 vendor。升级时必须重新核对上游片段，补丁不匹配应停止，不可忽略。运行 `npm run vendor:waline`、`npm test`，同时更新模板资源版本及模块缓存版本。noCopyright 隐藏界面署名，保留 vendor 开源许可文件。
-
-Vercel 环境变量参见服务端 `.env.example`：POSTGRES_* 来自数据库集成，SERVER_URL 为服务公网地址，SECURE_DOMAINS 限定正式域名；SMTP 配置存服务端，SMTP_PASS 是 Gmail 应用密码而非账户密码。支持邮箱展示与发信账户无绑定关系。禁止将任何秘密放进 Jekyll 配置、浏览器 JS、日志截图、Git 或文档。
-
-服务端强制登录评论，频率限制 60 秒，允许立即显示。普通用户及回复已由站主实测成功；不能由首个管理员登录成功推断注册验证邮件正常。改 SMTP 后应单独验证普通注册和找回密码，不能代替用户设置密码。
-
-Vercel 依赖 nodeLinker: hoisted，includeFiles 包含 MathJax 字体、mhchemparser 和 ip2region 数据。切换依赖布局后旧缓存可能 EEXIST，首次重新部署取消 Use existing Build Cache。pnpm 版本错误可能造成 install 失败，检查 packageManager 和服务端锁文件，不随意删除锁文件。
-
-Neon 备份使用受支持的导出/恢复工具，保存在受控位置；迁移前记录表、行数和索引，恢复到独立测试库核对，再切生产。公开仓库绝不存数据库转储、邮箱或密码哈希。Vercel 预览环境不得误连生产数据库写测试数据。服务端独立 robots.txt 禁止后台索引，不能替换成博客的规则。
+参见 [部署、测试与回退](interactions.md)。
 
 ## 验证、发布与回退
 
@@ -93,7 +84,7 @@ Neon 备份使用受支持的导出/恢复工具，保存在受控位置；迁�
 5. 等待 Pages 构建成功；后端有改动时还须等待 Vercel 正式部署 Ready。验证域名 HTTP 状态及真实内容，检查首页、文章、about、404、feed、sitemap、robots。
 6. 保留 commit SHA 和验证结果。故障回退使用经审查的逆向补丁或 git revert，检查与用户未提交改动是否冲突；禁止 reset --hard 或 clean。数据库变更不随 Git 回退，需要单独迁移方案。
 
-测试覆盖查询排序分页、筛选控件、互动模板、分享状态、QQ 资料/回复兼容、评论编辑策略及发布发现文件。测试不替代实际设备和生产服务验证。线上冒烟测试避免擅自发布虚构评论；用站主账号验证真实评论并由站主确认。
+测试覆盖查询排序分页、筛选控件、互动模板、分享状态、注册与多级回复、评论编辑策略及发布发现文件。测试不替代实际设备和生产服务验证。线上冒烟测试避免擅自发布虚构评论；用站主账号验证真实评论并由站主确认。
 
 ## 故障定位
 
@@ -102,11 +93,8 @@ Neon 备份使用受支持的导出/恢复工具，保存在受控位置；迁�
 | 网站旧版本 | 推送 SHA、Pages build、CDN 与浏览器缓存 |
 | XML 解析失败 | 文件 front matter、输出开头空白、xml_escape、日期与绝对链接 |
 | 搜索条件异常 | URL 参数、data-search、月份/日期互斥和当前页面状态 |
-| QQ 评论无反应 | vendor 补丁及模块缓存版本、请求返回、空邮箱/网址规范化 |
-| 回复失败 | pid/rid 字符串转换、登录状态、60 秒频率限制 |
+| 回复失败 | 父评论状态、登录状态、文章开关和频率限制 |
 | 服务 install 失败 | Vercel 根目录、pnpm11.25、锁文件、旧 Build Cache |
-| MathJax/资源缺失 | hoisted 布局、vercel.json includeFiles、部署日志 |
-| 邮件未收到 | SMTP 环境及重新部署、垃圾箱、普通注册验证；管理员可能绕过验证 |
-| LeanCloud 停服公告 | 本项目使用 Neon，先查实际存储配置，不要误迁移 |
+| 邮件未收到 | SMTP 环境及重新部署、垃圾箱、普通注册验证和消息队列 |
 
 日志先定位时间、请求路径和状态码；分享时删去令牌、邮箱、连接串与敏感 SQL 内容。

@@ -3,11 +3,9 @@
   "scripts": {
     "assets:versions": "node tools/asset-versions.cjs",
     "pretest": "node tools/asset-versions.cjs --check",
-    "test": "node --test",
-    "vendor:waline": "node tools/sync-waline.cjs"
+    "test": "node --test"
   },
   "dependencies": {
-    "@waline/client": "3.16.2",
     "katex": "0.19.1"
   },
   "devDependencies": {
