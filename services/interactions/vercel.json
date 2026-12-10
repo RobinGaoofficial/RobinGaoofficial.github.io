@@ -68,5 +68,5 @@
     }
   },
   "outputDirectory": "public",
-  "buildCommand": "pnpm build && node -e 'const e=process.env;const required=[\"DATABASE_URL\",\"DATABASE_URL_UNPOOLED\",\"AUTH_SECRET\",\"CRON_SECRET\",\"OWNER_EMAIL\",\"SMTP_HOST\",\"SMTP_PORT\",\"SMTP_USER\",\"SMTP_PASSWORD\",\"SMTP_FROM\",\"R2_ENDPOINT\",\"R2_BUCKET\",\"R2_ACCESS_KEY_ID\",\"R2_SECRET_ACCESS_KEY\"];if(e.VERCEL_ENV!==\"production\"||e.BLOG_ORIGIN!==\"https://gaobinbin.dev\"||e.SERVICE_ORIGIN!==\"https://comments.gaobinbin.dev\"||e.OWNER_BOOTSTRAP!==\"true\"||required.some(k=>!e[k]))throw Error(\"Check production settings\");let a,b;try{a=new URL(e.DATABASE_URL);b=new URL(e.DATABASE_URL_UNPOOLED)}catch{throw Error(\"Invalid database settings\")}if(a.hostname.replace(\"-pooler.\",\".\")!==b.hostname||a.pathname!==b.pathname)throw Error(\"Database endpoints differ\")' && MIGRATION_DATABASE_URL=\"$DATABASE_URL_UNPOOLED\" pnpm migrate"
+  "buildCommand": "pnpm run initialize-production"
 }
