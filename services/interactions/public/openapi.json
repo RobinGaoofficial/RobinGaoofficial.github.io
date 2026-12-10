@@ -1,0 +1,835 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Robin Blog", "version": "1.0.0" },
+  "servers": [{ "url": "/api/v1" }],
+  "components": {
+    "securitySchemes": { "session": { "type": "apiKey", "in": "cookie", "name": "__Host-robin" } }
+  },
+  "paths": {
+    "/config": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      }
+    },
+    "/auth/code": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "email": { "type": "string" }, "purpose": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string" },
+                  "name": { "type": "string" },
+                  "password": { "type": "string" },
+                  "code": { "type": "string" },
+                  "remember": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "ok=true 表示已登录。verificationRequired=true 表示尚未登录，新用户需用邮箱验证码调用 /auth/register，已有用户可重试登录。" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string" },
+                  "password": { "type": "string" },
+                  "factor": { "type": "string" },
+                  "autoRegister": { "type": "boolean", "default": false, "description": "允许在开放注册时向新邮箱发送注册验证码" },
+                  "remember": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string" },
+                  "password": { "type": "string" },
+                  "code": { "type": "string" },
+                  "factor": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      }
+    },
+    "/auth/oauth/{provider}/start": {
+      "post": {
+        "parameters": [
+          { "name": "provider", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "returnTo": { "type": "string" } } }
+            }
+          }
+        }
+      }
+    },
+    "/auth/oauth/{provider}/callback": {
+      "get": {
+        "parameters": [
+          { "name": "provider", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "code", "in": "query", "schema": { "type": "string" } },
+          { "name": "state", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "303": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      }
+    },
+    "/auth/oauth/{provider}/finish": {
+      "post": {
+        "parameters": [
+          { "name": "provider", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "factor": { "type": "string" } } }
+            }
+          }
+        }
+      }
+    },
+    "/me/details": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      }
+    },
+    "/me/history": {
+      "get": {
+        "parameters": [{ "name": "offset", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      }
+    },
+    "/me/devices": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "id": { "type": "string" } } }
+            }
+          }
+        }
+      }
+    },
+    "/me/profile": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "website": { "type": "string" },
+                  "avatar_id": { "type": "string" },
+                  "email_enabled": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/password": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": { "type": "string" },
+                  "next": { "type": "string" },
+                  "factor": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/setup": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "password": { "type": "string" } } }
+            }
+          }
+        }
+      }
+    },
+    "/me/enable": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "password": { "type": "string" }, "factor": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/disable": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "password": { "type": "string" }, "factor": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/unlink": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": { "type": "string" },
+                  "factor": { "type": "string" },
+                  "provider": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/delete": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "password": { "type": "string" }, "factor": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "parameters": [{ "name": "offset", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "id": { "type": "string" } } }
+            }
+          }
+        }
+      }
+    },
+    "/resources": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "title": { "type": "string" },
+                  "visit": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "parameters": [
+          { "name": "path", "in": "query", "schema": { "type": "array", "items": { "type": "string" } } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      }
+    },
+    "/comments": {
+      "get": {
+        "parameters": [
+          { "name": "resource", "in": "query", "schema": { "type": "string" } },
+          { "name": "parent", "in": "query", "schema": { "type": "string" } },
+          { "name": "target", "in": "query", "schema": { "type": "string" } },
+          { "name": "sort", "in": "query", "schema": { "type": "string" } },
+          { "name": "offset", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resource_id": { "type": "string" },
+                  "parent_id": { "type": "string" },
+                  "body": { "type": "string" },
+                  "media": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/comments/preview": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "body": { "type": "string" } } }
+            }
+          }
+        }
+      }
+    },
+    "/comments/{id}": {
+      "patch": {
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": { "type": "string" },
+                  "media": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      }
+    },
+    "/reactions": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resource_id": { "type": "string" },
+                  "comment_id": { "type": "string" },
+                  "liked": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/media": {
+      "post": {
+        "parameters": [{ "name": "avatar", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "requestBody": {
+          "content": {
+            "image/jpeg": { "schema": { "type": "string", "format": "binary" } },
+            "image/png": { "schema": { "type": "string", "format": "binary" } },
+            "image/webp": { "schema": { "type": "string", "format": "binary" } }
+          }
+        }
+      }
+    },
+    "/media/{id}": {
+      "get": {
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        }
+      }
+    },
+    "/admin/overview": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      }
+    },
+    "/admin/settings": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "registration": { "type": "boolean" },
+                  "moderation": { "type": "boolean" },
+                  "github": { "type": "boolean" },
+                  "qq": { "type": "boolean" },
+                  "email": { "type": "string" },
+                  "maxBytes": { "type": "integer" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/test-email": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      }
+    },
+    "/admin/export": {
+      "get": {
+        "parameters": [
+          { "name": "area", "in": "query", "schema": { "type": "string" } },
+          { "name": "after", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      }
+    },
+    "/admin/logs": {
+      "get": {
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      }
+    },
+    "/admin/comments": {
+      "get": {
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string" },
+                  "ids": { "type": "array", "items": { "type": "string" } },
+                  "name": { "type": "string" },
+                  "website": { "type": "string" },
+                  "path": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string" },
+                  "ids": { "type": "array", "items": { "type": "string" } },
+                  "name": { "type": "string" },
+                  "website": { "type": "string" },
+                  "path": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media": {
+      "get": {
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string" },
+                  "ids": { "type": "array", "items": { "type": "string" } },
+                  "name": { "type": "string" },
+                  "website": { "type": "string" },
+                  "path": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/resources": {
+      "get": {
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string" },
+                  "ids": { "type": "array", "items": { "type": "string" } },
+                  "name": { "type": "string" },
+                  "website": { "type": "string" },
+                  "path": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/jobs": {
+      "get": {
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }]
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": { "description": "成功" },
+          "default": { "description": "请求失败，JSON error 字段包含原因" }
+        },
+        "security": [{ "session": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string" },
+                  "ids": { "type": "array", "items": { "type": "string" } },
+                  "name": { "type": "string" },
+                  "website": { "type": "string" },
+                  "path": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

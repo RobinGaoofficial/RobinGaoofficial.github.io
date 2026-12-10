@@ -1,0 +1,151 @@
+[data-comments].rb {
+  background: transparent;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0;
+}
+.rb textarea {
+  width: 100%;
+  resize: vertical;
+  scroll-margin: 6rem;
+}
+.rb blockquote {
+  margin: 0.5rem 0 1rem;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: inherit;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+.rb blockquote > :first-child {
+  margin-top: 0;
+}
+.rb blockquote > :last-child {
+  margin-bottom: 0;
+}
+.rb .rb-source {
+  display: block;
+  width: fit-content;
+  margin-bottom: 0.25rem;
+  color: var(--accent);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-decoration: none;
+}
+.rb a.rb-source:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.rb .rb-source + p {
+  margin-top: 0;
+}
+.rb form > blockquote {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0;
+}
+.rb form {
+  margin-block: 1rem;
+}
+.rb nav button[type='submit'] {
+  margin-left: auto;
+}
+.rb select {
+  justify-self: start;
+}
+.rb-avatar {
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 0.6rem;
+}
+.rb-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  width: min(100%, 26rem);
+  min-width: 0;
+}
+.rb-gallery:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 32rem);
+}
+.rb .rb-gallery button {
+  display: block;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  cursor: zoom-in;
+}
+.rb .rb-gallery img {
+  display: block;
+  margin: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.rb-gallery:has(> :only-child) {
+  display: block;
+  width: min(100%, 30rem);
+}
+.rb .rb-gallery button:only-child img {
+  width: auto;
+  max-height: min(26rem, 60vh);
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.rb .rb-gallery button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rb-children {
+  margin-left: 1.4rem;
+  border-left: 2px solid var(--edge);
+  padding-left: 1rem;
+}
+.rb-children:empty {
+  display: none;
+}
+.rb-children .rb-children .rb-children {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-frame {
+  max-height: 70dvh;
+  overflow: auto;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.rb-frame img {
+  max-width: none;
+  height: auto;
+}
+.rb :target {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  scroll-margin: 5rem;
+}
+.rb table {
+  display: block;
+  overflow: auto;
+}
+.rb [hidden] {
+  display: none !important;
+}
+dialog.rb:has(.rb-frame) {
+  width: min(96vw, 1100px);
+}
+@media (max-width: 767px) {
+  .rb-children {
+    margin-left: 0.2rem;
+    padding-left: 0.6rem;
+  }
+  .rb nav button[type='submit'] {
+    width: 100%;
+  }
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>互动管理 · Robin Blog</title>
+    <link rel="stylesheet" href="/common.css" />
+    <link rel="stylesheet" href="/admin/admin.css" />
+    <script type="module" src="/admin/admin.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <button id="menu" aria-controls="nav" aria-expanded="false">菜单</button
+      ><strong>Robin Blog · 互动管理</strong><button id="identity">登录</button>
+    </header>
+    <div class="layout">
+      <nav id="nav" aria-label="后台导航"></nav>
+      <main>
+        <h1 tabindex="-1">管理后台</h1>
+        <p id="notice" role="status" aria-live="polite">正在加载…</p>
+        <div id="content"></div>
+      </main>
+    </div>
+  </body>
+</html>
