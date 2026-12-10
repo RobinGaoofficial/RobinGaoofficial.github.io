@@ -1,72 +1,19 @@
 {
-  "rewrites": [
-    {
-      "source": "/api/v1/:path*",
-      "destination": "/api/handler?route=:path*"
-    }
-  ],
+  "rewrites": [{ "source": "/api/v1/:endpoint*", "destination": "/api/handler?route=:endpoint*" }],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        }
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" }
       ]
     },
-    {
-      "source": "/client.js",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        }
-      ]
-    },
-    {
-      "source": "/account.js",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        }
-      ]
-    },
-    {
-      "source": "/ui.js",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        }
-      ]
-    },
-    {
-      "source": "/discussion.js",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        }
-      ]
-    }
+    { "source": "/client.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] },
+    { "source": "/account.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] },
+    { "source": "/ui.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] },
+    { "source": "/discussion.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] }
   ],
-  "crons": [
-    {
-      "path": "/api/v1/maintenance",
-      "schedule": "15 3 * * *"
-    }
-  ],
-  "functions": {
-    "api/handler.js": {
-      "maxDuration": 60
-    }
-  },
-  "outputDirectory": "public",
-  "buildCommand": "pnpm run initialize-production"
+  "crons": [{ "path": "/api/v1/maintenance", "schedule": "15 3 * * *" }],
+  "functions": { "api/handler.js": { "maxDuration": 60 } },
+  "outputDirectory": "public"
 }
