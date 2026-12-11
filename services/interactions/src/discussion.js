@@ -285,19 +285,26 @@ async function list(ctx) {
     'c.created_at DESC';
   const rows = (
     await db.query(
-      `SELECT c.id,c.user_id,c.parent_id,c.body,c.status,c.likes,c.pinned,c.created_at,u.name,u.avatar_id,u.website,u.role,
+      `WITH RECURSIVE visible(id,parent_id) AS (
+ SELECT id,parent_id FROM comments WHERE resource_id=$1
+   AND (status='published' OR (status='pending' AND user_id=$6))
+ UNION
+ SELECT p.id,p.parent_id FROM comments p JOIN visible v ON p.id=v.parent_id WHERE p.resource_id=$1
+ )
+ SELECT c.id,c.user_id,c.parent_id,c.body,c.status,c.likes,c.pinned,c.created_at,u.name,u.avatar_id,u.website,u.role,
  EXISTS(SELECT FROM reactions WHERE comment_id=c.id AND actor=$3) liked,
  ARRAY(SELECT media_id FROM comment_media WHERE comment_id=c.id ORDER BY position) media,
- EXISTS(SELECT FROM comments WHERE parent_id=c.id) replies
- FROM comments c JOIN users u ON u.id=c.user_id WHERE c.resource_id=$1 AND
- (c.status='published' OR (c.status='pending' AND c.user_id=$6)
-   OR EXISTS(SELECT FROM comments child WHERE child.parent_id=c.id)) AND
+ EXISTS(SELECT FROM visible WHERE parent_id=c.id) replies
+ FROM comments c JOIN visible v ON v.id=c.id JOIN users u ON u.id=c.user_id WHERE c.resource_id=$1 AND
  CASE WHEN $4::uuid IS NULL THEN c.parent_id IS NOT DISTINCT FROM $2::uuid ELSE c.id=$4 END
  ORDER BY c.pinned DESC,${order},c.id LIMIT 11 OFFSET $5`,
       [resource, parent, actor(ctx), target, offset, user?.id || null],
     )
   ).rows;
   return {
+    total: !parent && !target && !offset
+      ? Number((await one(db, 'SELECT comments FROM resource_stats WHERE resource_id=$1', [resource]))?.comments || 0)
+      : undefined,
     more: rows.length > 10,
     items: rows.slice(0, 10).map((row) => {
       if (row.status !== 'published' && !(row.status === 'pending' && row.user_id === user?.id))

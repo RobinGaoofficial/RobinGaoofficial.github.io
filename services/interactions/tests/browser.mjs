@@ -257,8 +257,10 @@ try {
       await page.locator('[data-comments] textarea').fill('多图测试 ' + width);
       await page.locator('[data-comments] input[type=file]').first().setInputFiles([picture, picture]);
       await page.getByText('移除', { exact: true }).nth(1).waitFor();
+      const originalReply = await source.elementHandle();
       await click('发表评论');
       await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
+      assert.ok(await originalReply.evaluate(node => node.isConnected), 'unchanged replies stay mounted');
       await page.getByText('回复测试', { exact: true }).first().waitFor();
       assert.equal(await page.getByLabel('评论排序').inputValue(), 'hot');
       await checkToggle(true);
@@ -273,6 +275,24 @@ try {
       assert.equal(bounds.length, 2);
       const [a, b] = bounds;
       assert.ok(a.width > 0 && a.y === b.y && b.x >= a.right && b.right <= width, JSON.stringify(bounds));
+      if (width === 1440) {
+        const phone = await browser.newPage({
+          ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, hasTouch: true,
+        });
+        await phone.goto(origin + '/posts/example.html#comments');
+        const draft = phone.getByLabel('评论内容');
+        await draft.fill('手机未发送的草稿');
+        await page.getByLabel('评论内容').fill('跨设备同步测试');
+        await click('发表评论');
+        const remote = phone.getByText('跨设备同步测试', { exact: true });
+        await remote.waitFor({ timeout: 35000 });
+        page.once('dialog', dialog => dialog.accept());
+        await page.locator('[data-comments] section').filter({ hasText: '跨设备同步测试' })
+          .getByRole('button', { name: '删除', exact: true }).click();
+        await remote.waitFor({ state: 'detached', timeout: 35000 });
+        assert.equal(await draft.inputValue(), '手机未发送的草稿');
+        await phone.context().close();
+      }
       await page.reload();
       await page.getByText('多图测试 ' + width, { exact: true }).waitFor();
       assert.ok((await page.locator('[data-comments] section').count()) >= 2);

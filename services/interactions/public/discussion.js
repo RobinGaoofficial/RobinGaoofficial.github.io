@@ -2,6 +2,7 @@ import { el, button, dialog } from './ui.js';
 import { account } from './account.js';
 import { client } from './client.js';
 const memory = new Map();
+const watchers = new WeakMap();
 function quotedText(row) {
   return (row.body || '［图片］').split('\n').map(line => '> ' + line).join('\n');
 }
@@ -127,6 +128,11 @@ export async function mount(root, previous) {
   ]);
   const pages = new Map();
   const rows = new Map();
+  watchers.get(root)?.abort();
+  const watcher = new AbortController();
+  watchers.set(root, watcher);
+  const { signal } = watcher;
+  const count = el('strong', {}, resource.comments + ' 条评论');
   const refresh = () => mount(root, { sort: sort.value, pages });
   const profile = () => account({ api, base, config, user, refresh });
   const host = root.querySelector('[data-comments]'),
@@ -141,7 +147,7 @@ export async function mount(root, previous) {
     el(
       'header',
       {},
-      el('strong', {}, resource.comments + ' 条评论'),
+      count,
       button(user?.name || '登录 / 注册', profile),
     ),
     editor,
@@ -355,7 +361,8 @@ export async function mount(root, previous) {
         storage('localStorage', key, '');
         if (!parent && !edit) storage('localStorage', guestKey, '');
         history.replaceState(null, '', '#comment-' + result.id);
-        await refresh();
+        if (editor.contains(form)) compose();
+        await synchronize(result.id);
       } catch (e) {
         alert.textContent = e.message;
       } finally {
@@ -426,6 +433,8 @@ export async function mount(root, previous) {
             liked: !liked,
           });
           liked = result.liked;
+          row.liked = liked;
+          row.likes = result.likes;
           reaction.textContent = (liked ? '♥ ' : '♡ ') + result.likes;
         });
         actions.append(reaction);
@@ -442,20 +451,22 @@ export async function mount(root, previous) {
             if (confirm('删除这条评论？')) {
               await api('/comments/' + row.id, {}, 'DELETE');
               history.replaceState(null, '', '#comments');
-              await refresh();
+              await synchronize();
             }
           }),
         );
       }
     }
     if (row.replies) {
-      const toggle = button('', async () => {
-        if (children.childElementCount) {
+      const toggle = button('', () => enqueue(async () => {
+        const current = find(row.id)?.lastChild;
+        if (!current?.id) return;
+        if (current.childElementCount) {
           pages.delete(row.id);
-          children.querySelectorAll('section[id]').forEach((node) => pages.delete(node.id.slice(8)));
-          children.replaceChildren();
-        } else await load(children, row.id);
-      });
+          for (const child of current.querySelectorAll(':scope > section')) forget(child);
+          current.replaceChildren();
+        } else await load(current, row.id);
+      }));
       children.id = 'replies-' + row.id;
       toggle.setAttribute('aria-controls', children.id);
       const syncToggle = () => {
@@ -472,47 +483,105 @@ export async function mount(root, previous) {
     return item;
   }
   const find = (id) => list.querySelector('#comment-' + CSS.escape(id));
-  async function load(container, parent = '', offset = 0, restore) {
+  // Serialize list reads so a slow background response cannot undo a local change.
+  let pending = Promise.resolve();
+  function enqueue(task) {
+    const next = pending.then(() => signal.aborted ? undefined : task());
+    pending = next.catch(() => {});
+    return next;
+  }
+  function forget(item) {
+    for (const node of [item, ...item.querySelectorAll('section[id]')]) {
+      const id = node.id.slice(8);
+      pages.delete(id);
+      rows.delete(id);
+    }
+    item.remove();
+  }
+  async function load(container, parent = '', offset = 0, restore, publishing = false) {
+    if (!container?.isConnected) return;
     const saved = restore?.get(parent);
+    const items = [];
     let more, last;
-    const expanded = [];
-    // A new comment can push the last visible row onto the following page.
-    const through = saved ? saved.offset + 10 : offset;
+    const read = (params) => api('/comments?' + new URLSearchParams({
+      resource: resource.id, parent, sort: sort.value, ...params,
+    }));
+    // Fetch the whole visible page range before touching the displayed thread.
+    const append = offset > 0;
     do {
-      const result = await api(
-        '/comments?' +
-          new URLSearchParams({
-            resource: resource.id,
-            parent,
-            offset,
-            sort: sort.value,
-          }),
-      );
-      if (!offset) container.replaceChildren();
-      for (const row of result.items) {
-        const existing = find(row.id);
-        const item = existing || card(row);
-        container.append(item);
-        if (!existing && row.replies && restore?.has(row.id)) expanded.push([item.lastChild, row.id]);
-        last = row.id;
-      }
-      pages.set(parent, { offset, last });
+      const result = await read({ offset });
+      if (result.total != null && !signal.aborted) count.textContent = result.total + ' 条评论';
+      items.push(...result.items);
+      last = result.items.at(-1)?.id;
       more = result.more;
       offset += 10;
-    } while (more && saved && (offset <= saved.offset || (offset <= through && !find(saved.last))));
-    if (more) {
-      const next = button('加载更多', async () => {
-        await load(container, parent, offset);
-        next.remove();
-      });
-      container.append(next);
+    } while (more && saved && (offset <= saved.offset ||
+      (publishing && offset === saved.offset + 10 && !items.some(r => r.id === saved.last))));
+
+    // Keep individual permalink targets outside the current page without loading every sibling.
+    const paged = new Set(items.map(row => row.id));
+    if (!append && more && restore) {
+      for (const node of container.querySelectorAll(':scope > [data-extra]')) {
+        const target = node.id.slice(8);
+        if (!paged.has(target)) items.push(...(await read({ target })).items);
+      }
     }
-    for (const [node, id] of expanded) await load(node, id, 0, restore);
+    if (signal.aborted || !container.isConnected) return;
+    const keep = new Set(items.map(row => row.id));
+    if (!append) {
+      for (const node of container.querySelectorAll(':scope > section')) {
+        if (!keep.has(node.id.slice(8))) forget(node);
+      }
+    }
+    const next = container.querySelector(':scope > button');
+    let cursor = append ? container.querySelector(':scope > [data-extra]') || next : container.firstElementChild;
+    const expanded = [];
+    for (const row of items) {
+      let item = find(row.id);
+      const parentRow = rows.get(row.parent_id);
+      const signature = JSON.stringify([row, parentRow?.name, parentRow?.body]);
+      if (!item || item.signature !== signature) {
+        const updated = card(row);
+        updated.signature = signature;
+        if (item) {
+          if (row.replies && restore?.has(row.id)) {
+            updated.lastChild.append(...item.lastChild.childNodes);
+          } else {
+            pages.delete(row.id);
+            for (const child of item.lastChild.querySelectorAll(':scope > section')) forget(child);
+          }
+          if (cursor === item) cursor = updated;
+          item.replaceWith(updated);
+        }
+        item = updated;
+      }
+      item.toggleAttribute('data-extra', !paged.has(row.id));
+      if (item !== cursor) container.insertBefore(item, cursor);
+      cursor = item.nextElementSibling;
+      if (row.replies && restore?.has(row.id)) expanded.push([item.lastChild, row.id]);
+      else if (!append && item.lastChild.childElementCount) {
+        for (const child of item.lastChild.querySelectorAll(':scope > section')) forget(child);
+        item.lastChild.replaceChildren();
+      }
+    }
+    pages.set(parent, { offset: offset - 10, last });
+    if (!more) next?.remove();
+    else if (!next) container.append(button('加载更多', () => enqueue(() => {
+      const node = parent ? find(parent)?.lastChild : list;
+      if (node && pages.has(parent)) return load(node, parent, pages.get(parent).offset + 10);
+    })));
+    for (const [node, id] of expanded) await load(node, id, 0, restore, publishing);
   }
-  sort.onchange = () => {
+  sort.onchange = () => enqueue(() => {
     pages.clear();
-    load(list).catch((e) => (alert.textContent = e.message));
-  };
+    return load(list);
+  }).catch((e) => (alert.textContent = e.message));
+  function synchronize(target) {
+    return enqueue(async () => {
+      await load(list, '', 0, new Map(pages), Boolean(target));
+      if (target) (await reveal(target))?.scrollIntoView({ block: 'nearest' });
+    });
+  }
   // Reveal a deep link in the full discussion, including siblings outside its path.
   async function reveal(id) {
     if (find(id)) return find(id);
@@ -525,7 +594,11 @@ export async function mount(root, previous) {
       container = parent.lastChild;
       if (!pages.has(row.parent_id)) await load(container, row.parent_id, 0, previous?.pages);
     }
-    if (!find(id)) container.insertBefore(card(row), container.querySelector(':scope > button'));
+    if (!find(id)) {
+      const extra = card(row);
+      extra.dataset.extra = '';
+      container.insertBefore(extra, container.querySelector(':scope > button'));
+    }
     return find(id);
   }
   await load(list, '', 0, previous?.pages);
@@ -538,5 +611,32 @@ export async function mount(root, previous) {
   const target = location.hash.match(/^#comment-([\da-f-]{36})$/i)?.[1];
   if (target) (await reveal(target))?.scrollIntoView();
   previous = undefined;
+  // Only poll near the discussion. Resume immediately when returning from another app.
+  let nearby = false, busy = false;
+  async function poll() {
+    if (busy || signal.aborted || document.hidden || !navigator.onLine) return;
+    busy = true;
+    try {
+      await synchronize();
+    } catch {
+      // Keep the current discussion and draft during transient network failures.
+    } finally {
+      busy = false;
+    }
+  }
+  if (signal.aborted) return;
+  const observer = new IntersectionObserver(([entry]) => {
+    nearby = entry.isIntersecting;
+    if (nearby) poll();
+  }, { rootMargin: '400px' });
+  observer.observe(host);
+  const timer = setInterval(() => { if (nearby) poll(); }, 15000);
+  document.addEventListener('visibilitychange', poll, { signal });
+  window.addEventListener('online', poll, { signal });
+  window.addEventListener('pageshow', poll, { signal });
+  signal.addEventListener('abort', () => {
+    clearInterval(timer);
+    observer.disconnect();
+  });
   if (new URL(location.href).searchParams.has('finishLogin')) await profile();
 }
