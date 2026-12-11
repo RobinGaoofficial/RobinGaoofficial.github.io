@@ -40,6 +40,7 @@ test('RSS includes escaped recent entries, stable absolute GUIDs and the first p
 test('sitemap includes all posts and public pages but no internal or error pages', async () => {
   const xml = await render('sitemap.xml');
   assert.equal((xml.match(/<loc>/g) || []).length, 60);
+  for (const path of ['/archive', '/categories']) assert.ok(xml.includes('<loc>' + origin + path + '</loc>'));
   assert.match(xml, /https:\/\/blog\.gaobinbin\.dev\/content-use.html/);
   assert.match(xml, /post-54.html/);
   assert.doesNotMatch(xml, /404.html|_drafts|\/docs\/|\/services\/|\{%|\{\{/);
