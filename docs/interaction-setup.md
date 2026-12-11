@@ -18,7 +18,7 @@
 
 | 项目 | 测试 | 正式 |
 |---|---|---|
-| 博客来源 BLOG_ORIGIN | https://preview.gaobinbin.dev | https://gaobinbin.dev |
+| 博客来源 BLOG_ORIGIN | https://preview.gaobinbin.dev | https://blog.gaobinbin.dev |
 | 服务来源 SERVICE_ORIGIN | https://comments-test.gaobinbin.dev | https://comments.gaobinbin.dev |
 | Neon 分支 | robin-test | 原正式分支 |
 | R2 私有桶 | robin-images-test | robin-images |

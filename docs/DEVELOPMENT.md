@@ -2,7 +2,7 @@
 
 ## 架构与发布边界
 
-本站使用 GitHub Pages 的 Jekyll/Liquid 构建静态 HTML，原生 CSS 和 JavaScript 增强交互，无前端打包框架。正式域名由 `CNAME` 及 GitHub Pages 设置关联，`_config.yml` 的 url 为 https://gaobinbin.dev、baseurl 为空。
+本站使用 GitHub Pages 的 Jekyll/Liquid 构建静态 HTML，原生 CSS 和 JavaScript 增强交互，无前端打包框架。正式域名由 `CNAME` 及 GitHub Pages 设置关联，`_config.yml` 的 url 为 https://blog.gaobinbin.dev、baseurl 为空。
 
 浏览器读取文章 HTML；搜索在客户端处理首页卡片的数据，不请求搜索服务器。文章互动经 HTTPS 请求部署在 Vercel 的互动服务，由 Neon PostgreSQL 持久化。GitHub Pages 不运行 Node 后端；仓库中 `services`、`tools`、`tests`、`docs` 和 node_modules 被排除输出。
 

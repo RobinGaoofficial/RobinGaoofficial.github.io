@@ -1,5 +1,5 @@
 # Search and citation are welcome. Training/dataset collection is not.
-# Full policy: https://gaobinbin.dev/content-use.html
+# Full policy: https://blog.gaobinbin.dev/content-use.html
 User-agent: GPTBot
 Disallow: /
 
@@ -15,4 +15,4 @@ Disallow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://gaobinbin.dev/sitemap.xml
+Sitemap: https://blog.gaobinbin.dev/sitemap.xml

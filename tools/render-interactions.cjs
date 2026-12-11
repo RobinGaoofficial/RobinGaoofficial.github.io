@@ -4,7 +4,8 @@ const { Liquid } = require('liquidjs');
 const root = path.resolve(__dirname, '..');
 const engine = new Liquid({ root: path.join(root, '_includes'), jekyllInclude: true });
 engine.registerFilter('relative_url', value => value);
-engine.registerFilter('absolute_url', value => new URL(value, 'https://gaobinbin.dev').href);
+const origin = 'https://' + fs.readFileSync(path.join(root, 'CNAME'), 'utf8').trim();
+engine.registerFilter('absolute_url', value => new URL(value, origin).href);
 engine.registerFilter('date_to_xmlschema', value => new Date(value).toISOString());
 engine.registerFilter('uri_escape', encodeURIComponent);
 

@@ -2,7 +2,7 @@
 
 ## 网站与账号
 
-博客地址：https://gaobinbin.dev 。联系与支持邮箱：contact@gaobinbin.dev 。支持邮箱展示不等于 SMTP 发信账户配置，也不保证域名邮箱已经由本项目创建。
+博客地址：https://blog.gaobinbin.dev 。联系与支持邮箱：contact@gaobinbin.dev 。支持邮箱展示不等于 SMTP 发信账户配置，也不保证域名邮箱已经由本项目创建。
 
 代码仓库：RobinGaoofficial/RobinGaoofficial.github.io。GitHub Pages 发布静态博客；Vercel 项目 robin-blog-comments 提供互动服务；Neon 保存互动数据。无需重新创建网站或数据库。
 
@@ -70,9 +70,9 @@ cover_alt: "山脊上方的清晨云海"
 
 ## RSS 和搜索收录
 
-把 https://gaobinbin.dev/feed.xml 添加到 RSS 阅读器即可订阅。输出最新 50 篇正式文章的摘要及历史“你好，世界！”入口；新文章随 Pages 构建自动更新。完整内容通过原文链接阅读。
+把 https://blog.gaobinbin.dev/feed.xml 添加到 RSS 阅读器即可订阅。输出最新 50 篇正式文章的摘要及历史“你好，世界！”入口；新文章随 Pages 构建自动更新。完整内容通过原文链接阅读。
 
-站点地图：https://gaobinbin.dev/sitemap.xml 。普通搜索引擎允许抓取；是否收录、收录速度和排名由搜索引擎决定。站主可在 Google Search Console 或 Bing Webmaster Tools 验证域名并提交此地图，不需要为此改写文章。
+站点地图：https://blog.gaobinbin.dev/sitemap.xml 。普通搜索引擎允许抓取；是否收录、收录速度和排名由搜索引擎决定。站主可在 Google Search Console 或 Bing Webmaster Tools 验证域名并提交此地图，不需要为此改写文章。
 
 本站允许注明来源的引用，禁止未经许可采集原创内容作为 AI 训练语料。公开声明见 `/content-use.html`。robots.txt 是自愿遵守的抓取规则，不能保证阻止恶意采集或撤回过去已采集的内容。
 
